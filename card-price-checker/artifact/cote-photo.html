@@ -133,6 +133,13 @@
   .links { display: flex; flex-wrap: wrap; gap: 8px; }
   .links a { color: var(--ink); background: var(--panel-strong); border-radius: 999px; padding: 8px 14px; font-weight: 600; font-size: 0.86rem; text-decoration: none; }
   .links a::after { content: " ↗"; color: var(--muted); }
+  .calib { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+  .calib label { font-size: 0.82rem; color: var(--muted); font-weight: 600; }
+  .calib textarea, .calib select { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font: 400 0.92rem/1.4 var(--font-body); }
+  .calib textarea { min-height: 72px; resize: vertical; }
+  .calib textarea:focus, .calib select:focus { outline: none; border-color: var(--accent); }
+  .btn-line { min-height: 46px; border-radius: 12px; border: 1px solid var(--accent); background: transparent; color: var(--accent); font: 600 0.92rem var(--font-body); cursor: pointer; }
+  .calib-result { background: var(--panel-strong); border-radius: 12px; padding: 10px 12px; font-size: 0.88rem; }
   .skeleton { height: 96px; border-radius: 22px; border: 1px solid var(--line); background: linear-gradient(90deg, var(--panel) 25%, var(--panel-strong) 50%, var(--panel) 75%); background-size: 200% 100%; animation: shimmer 1.3s linear infinite; }
   @keyframes shimmer { to { background-position: -200% 0; } }
 
@@ -360,33 +367,186 @@ ${FORMAT}`;
       confiance: str(raw.confiance),
       remarques: str(raw.remarques),
     };
+    card.prixClaude = Object.fromEntries(GRADES.map(([key]) => [key, card.prix[key] ? [...card.prix[key]] : null]));
+    card.calibre = "";
     // Cote mise en avant : celle de l'état connu, sinon celle d'une carte neuve.
     card.coteEtat = card.etat && card.prix[card.etat] ? card.etat : card.prix.neuve ? "neuve" : null;
     card.cote = card.coteEtat ? card.prix[card.coteEtat] : null;
     return card;
   }
 
+  // ---- liens de recherche réglés sur la carte (eBay et Vinted) ----
+  const EBAY_NOISE = "-lot -lots -proxy -custom -replica -reproduction -fake -digital -code -classeur";
+
+  function searchTerms(card) {
+    const english = card.nom_anglais || card.nom;
+    return [english, card.numero, card.extension, card.version].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+  }
+  const ebayUrl = (query, extra) => `https://www.ebay.fr/sch/i.html?_nkw=${enc(`${query} ${EBAY_NOISE}`)}${extra}`;
+
   function marketLinks(card) {
     const game = GAMES[card.jeu];
+    const q = searchTerms(card);
     const english = card.nom_anglais || card.nom;
-    const precise = [card.nom, card.extension, card.numero].filter(Boolean).join(" ");
-    const links = [];
+    const links = [
+      ["eBay · vendus", ebayUrl(q, "&LH_Sold=1&LH_Complete=1&_sop=13")],
+      ["eBay · en vente", ebayUrl(q, "&LH_BIN=1&_sop=15")],
+      ["Vinted · en vente", `https://www.vinted.fr/catalog?search_text=${enc(q)}`],
+    ];
     if (game.cm) links.push(["Cardmarket", `https://www.cardmarket.com/fr/${game.cm}/Products/Search?searchString=${enc(english)}`]);
-    links.push(["eBay, ventes réalisées", `https://www.ebay.fr/sch/i.html?_nkw=${enc(precise)}&LH_Sold=1&LH_Complete=1`]);
     if (game.tcg) links.push(["TCGplayer", `https://www.tcgplayer.com/search/${game.tcg}/product?q=${enc(english)}`]);
     return links;
   }
+  const psaLinks = (card) => PSA_GRADES.slice().reverse().map((g) => [`PSA ${g} vendus`, ebayUrl(`${searchTerms(card)} PSA ${g}`, "&LH_Sold=1&LH_Complete=1&_sop=13")]);
+  const linkRow = (links) => el("div", { class: "links" }, links.map(([label, url]) => el("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, label)));
+
+  // ---- réglage de la cote sur les prix relevés ----
+  function toNumber(text) {
+    let t = text.replace(/[\s  ]/g, "");
+    if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
+    else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
+    const n = Number(t);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+
+  // Un prix par ligne, ou du texte copié : on garde les montants suivis ou précédés de « € » / « EUR »
+  // et on ignore les frais de port (« + 3,50 € »).
+  function parsePrices(text) {
+    const amount = "(\\d{1,3}(?:[ .\\u00a0\\u202f]\\d{3})+(?:,\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)";
+    const out = [];
+    for (const raw of String(text).split(/\n/)) {
+      const line = raw.trim();
+      if (!line) continue;
+      const re = new RegExp(`(\\+\\s*)?(?:(?:EUR|€)\\s*${amount}|${amount}\\s*(?:€|EUR))`, "gi");
+      let m;
+      let found = false;
+      while ((m = re.exec(line))) {
+        found = true;
+        if (m[1]) continue;
+        const v = toNumber(m[2] || m[3]);
+        if (v !== null) out.push(v);
+      }
+      if (!found) {
+        const bare = line.match(new RegExp(`^${amount}$`));
+        const v = bare ? toNumber(bare[1]) : null;
+        if (v !== null) out.push(v);
+      }
+    }
+    return out;
+  }
+
+  const quantile = (sorted, p) => {
+    const i = (sorted.length - 1) * p;
+    const lo = Math.floor(i);
+    const hi = Math.ceil(i);
+    return sorted[lo] + (sorted[hi] - sorted[lo]) * (i - lo);
+  };
+  function summarize(values) {
+    if (!values.length) return null;
+    let v = [...values].sort((x, y) => x - y);
+    const med = quantile(v, 0.5);
+    if (v.length >= 4) v = v.filter((x) => x >= med * 0.4 && x <= med * 2.5); // écarte les lots et prix aberrants
+    const range = v.length >= 4 ? [quantile(v, 0.25), quantile(v, 0.75)] : [v[0], v[v.length - 1]];
+    return { n: values.length, kept: v.length, median: quantile(v, 0.5), range };
+  }
+  const LISTING_DISCOUNT = 0.85;
+
+  const refreshCote = (card) => { card.cote = card.coteEtat ? card.prix[card.coteEtat] : null; };
+
+  function calibrate(card, soldValues, listedValues, grade) {
+    const sold = summarize(soldValues);
+    const listed = summarize(listedValues);
+    if (!sold && !listed) return { error: "Aucun prix reconnu. Collez des montants en euros, un par ligne (par exemple 12,50 €)." };
+    let target;
+    let basis;
+    if (sold) {
+      target = sold.range;
+      basis = `${sold.kept} vente(s) réalisée(s), médiane ${fmt(sold.median)}`;
+    } else {
+      target = listed.range.map((x) => x * LISTING_DISCOUNT);
+      basis = `${listed.kept} annonce(s), médiane ${fmt(listed.median)}, avec une décote indicative de 15 % (prix demandé, pas prix de vente)`;
+    }
+    const mid = (target[0] + target[1]) / 2;
+    const before = card.prixClaude[grade];
+    const beforeMid = before ? (before[0] + before[1]) / 2 : null;
+    const ratio = beforeMid ? mid / beforeMid : null;
+    for (const [key] of GRADES) {
+      const orig = card.prixClaude[key];
+      card.prix[key] = key === grade ? target : ratio && orig ? [orig[0] * ratio, orig[1] * ratio] : orig;
+    }
+    if (!card.coteEtat || !card.prix[card.coteEtat]) card.coteEtat = grade;
+    refreshCote(card);
+    const gap = beforeMid ? Math.round((mid / beforeMid - 1) * 100) : null;
+    card.calibre = [
+      `Réglée sur ${basis}.`,
+      sold && listed ? `En vente actuellement : médiane ${fmt(listed.median)} (${listed.kept} annonce(s)).` : "",
+      gap !== null ? `Écart avec l'estimation de Claude : ${gap > 0 ? "+" : ""}${gap} %.` : "",
+      "Les autres états sont recalés dans la même proportion ; les prix PSA ne changent pas.",
+    ].filter(Boolean).join(" ");
+    return {};
+  }
+
+  function resetCalibration(card) {
+    for (const [key] of GRADES) card.prix[key] = card.prixClaude[key] ? [...card.prixClaude[key]] : null;
+    card.calibre = "";
+    refreshCote(card);
+  }
 
   let cardSeq = 0;
+  let currentCards = [];
 
   // mode : "photo" (état jugé sur l'image) ou "noms" (état seulement s'il a été écrit).
-  function renderCard(card, { mode = "photo", example = false, index = null, open = true } = {}) {
+  function renderCard(card, opts = {}) {
+    const { mode = "photo", example = false, index = null, open = true, tab = "details" } = opts;
     const title = card.nom_anglais && card.nom_anglais.toLowerCase() !== card.nom.toLowerCase() ? `${card.nom} (${card.nom_anglais})` : card.nom;
     const confidence = { haute: "Identification sûre", moyenne: "Identification probable", faible: "Identification incertaine" }[card.confiance] || "Identification probable";
-    const stateLabel = card.etat ? `état ${GRADE_NAMES[card.etat]}` : "si neuve";
+    const stateLabel = (card.etat ? `état ${GRADE_NAMES[card.etat]}` : "si neuve") + (card.calibre ? " · calibrée" : "");
     const rarityText = [card.rarete, card.version].filter(Boolean).join(" · ") || "Rareté non précisée";
 
     const uid = `c${++cardSeq}`;
+    let node;
+
+    function calibrationBlock() {
+      const gradeSel = el("select", { id: `${uid}-grade` }, GRADES.map(([k, l]) => el("option", { value: k }, l)));
+      gradeSel.value = card.coteEtat || "neuve";
+      const sold = el("textarea", { id: `${uid}-sold`, rows: "3", placeholder: "Un prix par ligne, ou le texte copié de la page eBay « vendus »" });
+      const listed = el("textarea", { id: `${uid}-listed`, rows: "3", placeholder: "Annonces actuelles eBay ou Vinted, un prix par ligne" });
+      const out = el("div", { class: "calib-result", role: "status", hidden: !card.calibre }, card.calibre || "");
+      const go = el("button", { type: "button", class: "btn-line" }, "Régler la cote sur ces prix");
+      go.addEventListener("click", () => {
+        const result = calibrate(card, parsePrices(sold.value), parsePrices(listed.value), gradeSel.value);
+        if (result.error) {
+          out.hidden = false;
+          out.textContent = result.error;
+          return;
+        }
+        node.replaceWith(renderCard(card, { ...opts, open: true, tab: "prix" }));
+        renderTotal(currentCards);
+      });
+      const undo = card.calibre ? el("button", { type: "button", class: "link-btn" }, "Revenir à l'estimation de Claude") : null;
+      if (undo) {
+        undo.addEventListener("click", () => {
+          resetCalibration(card);
+          node.replaceWith(renderCard(card, { ...opts, open: true, tab: "prix" }));
+          renderTotal(currentCards);
+        });
+      }
+      return el(
+        "div",
+        { class: "calib" },
+        el("span", { class: "label" }, "Régler la cote sur le marché"),
+        el("p", { class: "small muted" }, "Cette page ne peut pas lire eBay ni Vinted d'elle-même. Ouvrez les liens ci-dessus, relevez les prix et collez-les ici : la cote se règle dessus. Vinted n'affiche que les annonces en cours, pas les ventes terminées."),
+        el("label", { for: `${uid}-sold` }, "Vendus récemment (eBay)"),
+        sold,
+        el("label", { for: `${uid}-listed` }, "En vente actuellement (eBay, Vinted)"),
+        listed,
+        el("label", { for: `${uid}-grade` }, "État des exemplaires relevés"),
+        gradeSel,
+        go,
+        out,
+        undo
+      );
+    }
     const tabs = [
       ["details", "Détails"],
       ["prix", "Prix"],
@@ -394,7 +554,7 @@ ${FORMAT}`;
     const panels = {
       details: el(
         "div",
-        { class: "tab", id: `${uid}-details`, role: "tabpanel" },
+        { class: "tab", id: `${uid}-details`, role: "tabpanel", hidden: tab !== "details" },
         el("div", { class: "row" }, el("span", {}, "Jeu"), el("span", {}, GAMES[card.jeu].name)),
         card.extension ? el("div", { class: "row" }, el("span", {}, "Série"), el("span", {}, card.extension)) : null,
         card.numero ? el("div", { class: "row" }, el("span", {}, "Numéro"), el("span", {}, card.numero)) : null,
@@ -413,7 +573,7 @@ ${FORMAT}`;
       ),
       prix: el(
         "div",
-        { class: "tab", id: `${uid}-prix`, role: "tabpanel", hidden: true },
+        { class: "tab", id: `${uid}-prix`, role: "tabpanel", hidden: tab !== "prix" },
         el("span", { class: "label" }, "Non gradée, selon l'état"),
         el(
           "table",
@@ -425,12 +585,15 @@ ${FORMAT}`;
           ? el("table", { class: "grades" }, el("tbody", {}, card.psa.map(([g, p]) => el("tr", {}, el("th", { scope: "row" }, `PSA ${g}`), el("td", {}, range(p))))))
           : el("p", { class: "small muted" }, "Pas de repère de prix : cette carte est rarement gradée."),
         !card.etat && mode === "noms" ? el("p", { class: "small muted" }, "Ajoutez l'état après le nom (par exemple « jouée ») pour une cote plus précise.") : null,
-        example ? null : el("span", { class: "label" }, "Vérifier les ventes réelles"),
-        example ? null : el("div", { class: "links" }, marketLinks(card).map(([label, url]) => el("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, label)))
+        example ? null : el("span", { class: "label" }, "Voir le marché"),
+        example ? null : linkRow(marketLinks(card)),
+        example ? null : el("span", { class: "label" }, "Ventes gradées sur eBay"),
+        example ? null : linkRow(psaLinks(card)),
+        example ? null : calibrationBlock()
       ),
     };
     const buttons = tabs.map(([key, label], i) => {
-      const b = el("button", { type: "button", role: "tab", "aria-selected": String(i === 0), "aria-controls": `${uid}-${key}` }, label);
+      const b = el("button", { type: "button", role: "tab", "aria-selected": String(key === tab), "aria-controls": `${uid}-${key}` }, label);
       b.addEventListener("click", () => {
         tabs.forEach(([k], j) => {
           panels[k].hidden = k !== key;
@@ -440,7 +603,7 @@ ${FORMAT}`;
       return b;
     });
 
-    return el(
+    node = el(
       "details",
       { class: "panel result", open },
       el(
@@ -475,6 +638,7 @@ ${FORMAT}`;
       ),
       el("div", { class: "details" }, el("div", { class: "seg", role: "tablist" }, buttons), panels.details, panels.prix)
     );
+    return node;
   }
 
   function renderTotal(cards) {
@@ -564,6 +728,7 @@ ${FORMAT}`;
         setStatus("");
         return;
       }
+      currentCards = cards;
       renderTotal(cards);
       const many = cards.length > 1;
       $("results-title").textContent = many ? `${cards.length} cartes reconnues` : "Carte reconnue";

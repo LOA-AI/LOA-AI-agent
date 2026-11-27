@@ -139,9 +139,18 @@ export function marketLinks(game, query) {
     });
   }
   const ebayTerms = game.sports ? query : `${query} ${game.name}`;
+  const noise = "-lot -lots -proxy -custom -replica -reproduction -fake -digital -code -classeur";
   links.push({
     label: "eBay (ventes réalisées)",
-    url: `https://www.ebay.fr/sch/i.html?_nkw=${enc(ebayTerms)}&LH_Sold=1&LH_Complete=1`,
+    url: `https://www.ebay.fr/sch/i.html?_nkw=${enc(`${ebayTerms} ${noise}`)}&LH_Sold=1&LH_Complete=1&_sop=13`,
+  });
+  links.push({
+    label: "eBay (en vente)",
+    url: `https://www.ebay.fr/sch/i.html?_nkw=${enc(`${ebayTerms} ${noise}`)}&LH_BIN=1&_sop=15`,
+  });
+  links.push({
+    label: "Vinted (en vente)",
+    url: `https://www.vinted.fr/catalog?search_text=${enc(ebayTerms)}`,
   });
   links.push({
     label: "PriceCharting",
