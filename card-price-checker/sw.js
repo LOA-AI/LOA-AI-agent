@@ -1,6 +1,6 @@
 // Service worker : garde l'interface en cache pour un lancement instantané
 // et un affichage hors connexion. Les prix, eux, viennent toujours du réseau.
-const CACHE = "cote-des-cartes-v1";
+const CACHE = "cote-des-cartes-v2";
 const SHELL = [
   "./",
   "index.html",
@@ -10,6 +10,7 @@ const SHELL = [
   "js/games.js",
   "js/providers.js",
   "js/scan.js",
+  "js/authenticity.js",
   "icons/icon-192.png",
   "icons/apple-touch-icon.png",
 ];

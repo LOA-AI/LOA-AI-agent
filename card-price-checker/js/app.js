@@ -1,6 +1,7 @@
 import { GAMES, getGame, marketLinks } from "./games.js";
 import { searchCards, sortValue } from "./providers.js";
 import { scanCard } from "./scan.js";
+import { authChecks, AUTH_GRADED, CERT_LINKS } from "./authenticity.js";
 
 const $ = (sel) => document.querySelector(sel);
 const WATCHLIST_KEY = "cpc.watchlist.v1";
@@ -231,7 +232,8 @@ async function runSearch() {
           el("strong", {}, query),
           " » :"
         ),
-        el("div", { class: "big-links" }, ...marketLinks(game, query).map((l) => externalLink(l, "btn-link")))
+        el("div", { class: "big-links" }, ...marketLinks(game, query).map((l) => externalLink(l, "btn-link"))),
+        el("p", {}, el("button", { type: "button", class: "chip", onclick: () => openAuth({ name: query }) }, "🔍 Vérifier l'authenticité d'une carte"))
       )
     );
     $("#status").textContent = "";
@@ -317,7 +319,12 @@ function renderCard(card) {
           )
         : null,
       card.updatedAt ? el("p", { class: "muted tiny" }, `Mis à jour : ${card.updatedAt}`) : null,
-      card.links.length ? el("div", { class: "card-links" }, ...card.links.map((l) => externalLink(l))) : null
+      el(
+        "div",
+        { class: "card-links" },
+        ...card.links.map((l) => externalLink(l)),
+        el("button", { type: "button", class: "chip", onclick: () => openAuth({ name: card.name, image: card.image, imageLarge: card.imageLarge }) }, "🔍 Authenticité")
+      )
     )
   );
 }
@@ -325,6 +332,45 @@ function renderCard(card) {
 function renderResults() {
   if (!state.game.live || !state.results.length) return;
   $("#results").replaceChildren(...sortedResults().map(renderCard));
+}
+
+// ---------- authenticité ----------
+
+function openAuth({ name, image, imageLarge }) {
+  const checks = authChecks(state.game.id);
+  const counter = el("span", { class: "muted small" }, `0 / ${checks.length} contrôlés`);
+  const list = el("div", { class: "checks" });
+  checks.forEach(([title, detail], i) => {
+    const id = `auth-chk-${i}`;
+    const input = el("input", { type: "checkbox", id });
+    input.addEventListener("change", () => {
+      counter.textContent = `${list.querySelectorAll("input:checked").length} / ${checks.length} contrôlés`;
+    });
+    list.append(el("div", { class: "check" }, input, el("label", { for: id }, el("strong", {}, title), el("span", { class: "muted small" }, detail))));
+  });
+  const googleUrl = `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(`${name} ${state.game.name} carte officielle`)}`;
+  $("#auth-title").textContent = `Authenticité · ${name}`;
+  $("#auth-body").replaceChildren(
+    image
+      ? el(
+          "figure",
+          { class: "auth-fig" },
+          el("img", { src: imageLarge || image, alt: `Image officielle : ${name}` }),
+          el("figcaption", { class: "muted small" }, `Image officielle (${state.game.source}). Comparez-la avec votre carte : cadre, police, symboles, numéro, finition.`)
+        )
+      : el("p", { class: "muted small" }, "Pas d'image officielle disponible pour ce jeu : ouvrez-la ci-dessous pour comparer."),
+    el("div", { class: "card-links" }, externalLink({ label: "Images Google", url: googleUrl })),
+    el("h3", {}, "Contrôles en main"),
+    el("p", { class: "muted small" }, "Aucun contrôle seul ne prouve l'authenticité : plus vous en cochez, plus c'est fiable. En cas de doute sur une carte chère, faites-la authentifier."),
+    counter,
+    list,
+    el("h3", {}, "Carte déjà sous boîtier (PSA, BGS, CGC)"),
+    el("div", { class: "checks" }, ...AUTH_GRADED.map(([title, detail]) => el("div", { class: "check" }, el("label", {}, el("strong", {}, title), el("span", { class: "muted small" }, detail))))),
+    el("div", { class: "card-links" }, ...CERT_LINKS.map(([label, url]) => externalLink({ label, url })))
+  );
+  const dialog = $("#auth-dialog");
+  if (dialog.showModal) dialog.showModal();
+  else dialog.setAttribute("open", "");
 }
 
 // ---------- recherche par photo ----------

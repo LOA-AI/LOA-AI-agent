@@ -237,3 +237,17 @@ button.chip.current { border-color: var(--primary); color: var(--primary); font-
   .game-tile { flex: 0 0 140px; scroll-snap-align: start; }
   .results { grid-template-columns: 1fr; }
 }
+
+/* ---- authenticité ---- */
+.auth-dialog { width: min(560px, 94vw); max-height: 90vh; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); }
+.auth-dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
+.auth-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 8px; }
+.auth-head h2 { margin: 0; font-size: 1.05rem; overflow-wrap: anywhere; }
+.auth-dialog h3 { font-size: 0.95rem; margin: 18px 0 6px; }
+.auth-fig { margin: 0 0 10px; text-align: center; }
+.auth-fig img { max-width: 100%; max-height: 55vh; width: auto; height: auto; border-radius: 10px; }
+.auth-fig figcaption { margin-top: 6px; text-align: left; }
+.checks { display: flex; flex-direction: column; }
+.check { display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border); align-items: flex-start; }
+.check input { width: 22px; height: 22px; margin-top: 2px; accent-color: var(--primary); flex-shrink: 0; }
+.check label { display: flex; flex-direction: column; gap: 2px; font-size: 0.92rem; cursor: pointer; min-width: 0; }

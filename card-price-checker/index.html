@@ -67,6 +67,14 @@
       d'acheter ou de vendre.
     </footer>
 
+    <dialog id="auth-dialog" class="auth-dialog" aria-labelledby="auth-title">
+      <form method="dialog" class="auth-head">
+        <h2 id="auth-title"></h2>
+        <button class="btn-small" aria-label="Fermer">✕</button>
+      </form>
+      <div id="auth-body"></div>
+    </dialog>
+
     <script type="module" src="js/app.js"></script>
     <script>
       // Application installable : le service worker n'est actif que sur un site en ligne (https) ou en local.

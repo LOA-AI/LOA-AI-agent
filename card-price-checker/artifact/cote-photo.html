@@ -117,7 +117,7 @@
   .badge.plain { background: transparent; color: var(--muted); border: 1px solid var(--line); }
   .details { padding: 0 12px 14px; display: flex; flex-direction: column; gap: 10px; }
   .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 4px; gap: 4px; }
-  .seg button { border: 0; background: transparent; color: var(--muted); font: 600 0.92rem var(--font-body); min-height: 40px; border-radius: 10px; cursor: pointer; }
+  .seg button { border: 0; background: transparent; color: var(--muted); font: 600 0.8rem var(--font-body); min-height: 40px; padding: 0 4px; border-radius: 10px; cursor: pointer; }
   .seg button[aria-selected="true"], .seg button[aria-pressed="true"] { background: var(--panel-strong); color: var(--ink); }
   .tab { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
   .row { display: flex; justify-content: space-between; gap: 12px; font-size: 0.92rem; }
@@ -166,6 +166,25 @@
   .chart-legend .sw.dashed { border-top-style: dashed; }
   .chart-legend .sw.gold { border-top-color: var(--gold); }
   .chart-legend .sw.dots { width: 8px; height: 8px; border: 0; border-radius: 50%; background: var(--ink); }
+  .auth-banner { border-radius: 14px; padding: 12px 14px; border: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
+  .auth-banner.ok { border-color: var(--accent); }
+  .auth-banner.warn { border-color: var(--gold); }
+  .auth-banner.bad { border-color: var(--warn); }
+  .auth-banner.ok strong { color: var(--accent); }
+  .auth-banner.warn strong { color: var(--gold); }
+  .auth-banner.bad strong { color: var(--warn); }
+  .auth-list { margin: 0; padding-left: 18px; font-size: 0.88rem; display: flex; flex-direction: column; gap: 4px; }
+  .checks { display: flex; flex-direction: column; }
+  .check { display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); align-items: flex-start; }
+  .check input { width: 22px; height: 22px; margin-top: 2px; accent-color: var(--accent); flex-shrink: 0; }
+  .check label { display: flex; flex-direction: column; gap: 2px; font-size: 0.92rem; cursor: pointer; min-width: 0; }
+  .cmp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 0.88rem; }
+  .cmp-list li { display: flex; gap: 8px; }
+  .cmp-mark { width: 20px; flex-shrink: 0; font-weight: 700; text-align: center; }
+  .cmp-same .cmp-mark { color: var(--accent); }
+  .cmp-diff .cmp-mark { color: var(--warn); }
+  .cmp-na .cmp-mark { color: var(--muted); }
+  .calib input[type="file"] { width: 100%; font: 400 0.88rem var(--font-body); color: var(--ink); }
   .skeleton { height: 96px; border-radius: 22px; border: 1px solid var(--line); background: linear-gradient(90deg, var(--panel) 25%, var(--panel-strong) 50%, var(--panel) 75%); background-size: 200% 100%; animation: shimmer 1.3s linear infinite; }
   @keyframes shimmer { to { background-position: -200% 0; } }
 
@@ -304,10 +323,11 @@
   const PER_CARD = `Rareté : donne la rareté imprimée (symbole ou mention), un niveau de 1 (courante) à 5 (exceptionnelle) qui tient compte de la version et du tirage, et une explication de deux phrases maximum : comment reconnaître cette rareté sur la carte, à quelle fréquence on la trouve, et ce qui distinguerait une version plus rare de la même carte.
 Tirage : donne la quantité de cartes émises. "exact" seulement si le chiffre est imprimé sur la carte (carte numérotée de type 12/99 comme numéro de série) ou annoncé officiellement. "estime" si tu connais un ordre de grandeur crédible (tirage limité d'une édition, promo à tirage connu) et dans ce cas écris-le avec "environ". Sinon "inconnu" avec une valeur vide : les éditeurs publient rarement leurs tirages. N'invente jamais un chiffre. Attention : le numéro de collection (ex. 4/102) n'est PAS le tirage, c'est la place de la carte dans la série.
 Tendance : estime le prix moyen d'un exemplaire neuf non gradé de cette carte il y a 36, 24, 12, 6 et 3 mois, puis aujourd'hui (mois_0), d'après ce que tu sais des prix passés. Mets null pour un repère si la carte n'existait pas encore ou si tu n'as aucune idée du prix à cette date : ce sont des ordres de grandeur, ne simule jamais une précision. Ajoute une phrase sur la cause principale des variations (réédition, sortie d'une série, effet de mode, retrait de la vente...).
+Authenticité : tu ne peux jamais certifier une carte depuis une photo. Pour une carte vue sur photo, signale seulement des indices visibles (police, couleurs, centrage, flou ou trame d'impression, reflets, incohérence de numéro ou d'extension, aspect du holo ou du foil) et choisis un niveau : rien_de_suspect (rien d'anormal visible, ce qui ne prouve pas l'authenticité), a_verifier, suspect, ou indeterminable si la photo est insuffisante. Donne 2 à 4 points_a_verifier propres à CETTE carte (type de holo attendu, texture, mentions de bas de carte...). Pour une liste de noms sans photo, mets authenticite à null.
 Cote : estime une fourchette de prix de marché actuelle en euros, non gradée, pour CHACUN des quatre états (neuve = near mint, excellente, jouee, abimee), d'après tes connaissances des prix Cardmarket, TCGplayer et eBay. Les prix doivent décroître avec l'état. Donne aussi la fourchette pour un exemplaire gradé PSA 8, PSA 9 et PSA 10 ; les prix doivent croître avec la note. Si cette carte n'est presque jamais gradée ou si tu n'as aucun repère de prix, mets null pour la note concernée plutôt que d'inventer.`;
 
   const FORMAT = `Réponds uniquement avec un objet JSON, sans autre texte, de cette forme :
-{"cartes": [{"position": "", "nom": "nom imprimé", "nom_anglais": "nom anglais officiel", "jeu": "pokemon|magic|yugioh|lorcana|onepiece|dragonball|digimon|fleshandblood|starwars|sport|autre", "extension": "", "numero": "", "langue": "", "version": "holo, reverse, foil, 1ère édition, full art... ou chaîne vide", "rarete": "rareté imprimée", "rarete_niveau": 3, "rarete_explication": "", "tirage": {"valeur": "ex. 25 exemplaires, environ 100 000, ou chaîne vide", "fiabilite": "exact|estime|inconnu", "explication": "une phrase : d'où vient ce chiffre, ou pourquoi il est inconnu"}, "tendance": {"mois_36": [min, max], "mois_24": [min, max], "mois_12": [min, max], "mois_6": [min, max], "mois_3": [min, max], "mois_0": [min, max], "explication": "une phrase sur la cause des variations"}, "etat_estime": "neuve|excellente|jouee|abimee|indetermine", "etat_remarques": "", "prix_eur": {"neuve": [min, max], "excellente": [min, max], "jouee": [min, max], "abimee": [min, max]}, "prix_psa_eur": {"8": [min, max], "9": [min, max], "10": [min, max]}, "confiance": "haute|moyenne|faible", "remarques": ""}], "remarques_generales": ""}
+{"cartes": [{"position": "", "nom": "nom imprimé", "nom_anglais": "nom anglais officiel", "jeu": "pokemon|magic|yugioh|lorcana|onepiece|dragonball|digimon|fleshandblood|starwars|sport|autre", "extension": "", "numero": "", "langue": "", "version": "holo, reverse, foil, 1ère édition, full art... ou chaîne vide", "rarete": "rareté imprimée", "rarete_niveau": 3, "rarete_explication": "", "tirage": {"valeur": "ex. 25 exemplaires, environ 100 000, ou chaîne vide", "fiabilite": "exact|estime|inconnu", "explication": "une phrase : d'où vient ce chiffre, ou pourquoi il est inconnu"}, "tendance": {"mois_36": [min, max], "mois_24": [min, max], "mois_12": [min, max], "mois_6": [min, max], "mois_3": [min, max], "mois_0": [min, max], "explication": "une phrase sur la cause des variations"}, "authenticite": {"niveau": "rien_de_suspect|a_verifier|suspect|indeterminable", "indices": ["indice visible sur la photo"], "points_a_verifier": ["contrôle précis à faire en main pour cette carte"]}, "etat_estime": "neuve|excellente|jouee|abimee|indetermine", "etat_remarques": "", "prix_eur": {"neuve": [min, max], "excellente": [min, max], "jouee": [min, max], "abimee": [min, max]}, "prix_psa_eur": {"8": [min, max], "9": [min, max], "10": [min, max]}, "confiance": "haute|moyenne|faible", "remarques": ""}], "remarques_generales": ""}
 Tous les textes sont en français.`;
 
   const PHOTO_PROMPT = `${EXPERT}
@@ -392,6 +412,14 @@ ${FORMAT}`;
         const t = raw.tendance && typeof raw.tendance === "object" ? raw.tendance : {};
         const pts = [36, 24, 12, 6, 3, 0].map((m) => { const p = pair(t[`mois_${m}`]); return p ? { m, v: (p[0] + p[1]) / 2 } : null; }).filter(Boolean);
         return { pts: pts.length >= 3 ? pts : [], explication: str(t.explication) };
+      })(),
+      authenticite: (() => {
+        const t = raw.authenticite;
+        if (!t || typeof t !== "object") return null;
+        const niveau = ["rien_de_suspect", "a_verifier", "suspect", "indeterminable"].includes(str(t.niveau)) ? str(t.niveau) : null;
+        if (!niveau) return null;
+        const list = (v) => (Array.isArray(v) ? v : []).map(str).filter(Boolean).slice(0, 5);
+        return { niveau, indices: list(t.indices), points: list(t.points_a_verifier) };
       })(),
       etat: GRADE_NAMES[str(raw.etat_estime)] ? str(raw.etat_estime) : null,
       etatRemarques: str(raw.etat_remarques),
@@ -785,6 +813,83 @@ ${FORMAT}`;
     );
   }
 
+  // ---- authenticité : contrôles à faire en main, par jeu ----
+  const AUTH_COMMON = [
+    ["Toucher et rigidité", "Une carte officielle est rigide, avec un léger ressort. Papier trop souple, trop épais ou cartonné : méfiance. Comparez avec une carte courante du même jeu dont vous êtes sûr."],
+    ["Test de la lumière", "Éclairez la carte par l'arrière avec la lampe d'un téléphone. Les cartes officielles laissent passer peu de lumière, de façon régulière. Un halo vif ou irrégulier est suspect. C'est un indice, pas une preuve : comparez toujours à une carte sûre."],
+    ["Impression à la loupe (×10 à ×30)", "L'impression officielle forme de petits points réguliers en rosette. Des points flous, des lignes ou des aplats pixelisés indiquent une copie."],
+    ["Texte et polices", "Police, accents, espacements et symboles identiques à une carte sûre de la même extension. Texte trop gras, flou ou fautes : suspect."],
+    ["Dos de la carte", "Couleur, dégradé et logo nets et bien centrés, comme sur une carte sûre. Teinte trop claire ou trop foncée, logo décalé : suspect."],
+    ["Tranche", "La tranche d'une carte officielle est régulière et laisse souvent voir une fine couche interne sombre. Une tranche lisse, trop blanche ou colorée est suspecte."],
+    ["Numéro, extension et mentions légales", "Numéro de collection, symbole d'extension, année et ligne de copyright doivent correspondre à l'image officielle de cette carte."],
+    ["Prix et vendeur", "Un prix très inférieur au marché, un vendeur sans historique ou des photos copiées sur internet sont des signaux d'alerte."],
+  ];
+  const AUTH_GENERIC = [["Code et extension", "Le code de la carte, l'extension et la rareté doivent correspondre à l'image officielle de la même impression."]];
+  const AUTH_BY_GAME = {
+    pokemon: [
+      ["Relief et motif du holo", "Les cartes ultra rares récentes ont une texture en relief que l'on sent au doigt, et un motif holo propre à l'extension. Un holo plat et uniforme, comme du papier aluminium, est suspect."],
+      ["PV, types et symboles", "Les symboles d'énergie, les PV et la police du nom sont nets et alignés comme sur une carte sûre. Décalages ou symboles déformés : suspect."],
+      ["Numéro supérieur au total", "Un numéro qui dépasse le total de l'extension (par exemple 223/197) est normal pour les raretés secrètes. Vérifiez qu'il existe dans l'extension."],
+      ["Cartes dorées ou métalliques", "Les cartes entièrement dorées ou en métal, sans extension répertoriée, sont presque toujours des objets de fantaisie."],
+    ],
+    magic: [
+      ["Dos officiel", "Le dos standard est brun avec le logo ovale Magic: The Gathering, net et centré. Un autre dos n'est pas légal, sauf pour les cartes recto verso."],
+      ["Couche interne noire", "Les cartes Magic ont une couche interne sombre : à la lumière, elles ne laissent presque rien passer. Une carte qui s'éclaire facilement est suspecte."],
+      ["Bas de carte", "Nom de l'artiste, numéro de collection, code de l'extension et mention © Wizards of the Coast : polices nettes et cohérentes avec l'image officielle."],
+      ["Foil", "Le foil officiel a un aspect nacré et courbe légèrement la carte. Un effet miroir uniforme est suspect."],
+      ["Cartes anciennes de grande valeur", "Pour Alpha, Beta, Unlimited ou la Reserved List, faites authentifier la carte (PSA, BGS, CGC) avant l'achat : des contrefaçons de haut niveau existent."],
+    ],
+    yugioh: [
+      ["Hologramme", "Selon l'époque, la carte porte un petit hologramme en bas à droite. Absent ou imprimé à plat sur une carte qui devrait en avoir un : suspect."],
+      ["Code, langue et édition", "Le code (par exemple LOB-FR001), la langue et la mention d'édition (1st Edition, Unlimited) doivent exister dans l'extension. Une 1ère édition vaut beaucoup plus : vérifiez le tampon."],
+      ["Finition de la rareté", "Comparez le foil du nom et de l'illustration avec l'image officielle de la même rareté (Ultra, Secret, Ghost Rare)."],
+    ],
+    onepiece: [["Code de la carte", "Le code (par exemple OP01-003), la rareté et l'illustration doivent correspondre à l'image officielle. Les versions alternatives (Parallel, Manga) ont une finition particulière à comparer."]],
+    lorcana: [["Numéro et finition", "Le numéro, l'extension et la rareté doivent correspondre à l'image officielle. Comparez la finition foil avec la même carte."]],
+    sport: [
+      ["Cartes anciennes et très chères", "Les cartes recherchées (Jordan Fleer 1986, Mantle, Brady...) sont très contrefaites : n'achetez que gradées, avec un certificat vérifié."],
+      ["Autographes", "Exigez un certificat d'un authentificateur reconnu (PSA/DNA, JSA, Beckett) et vérifiez son numéro en ligne."],
+      ["Cartes numérotées", "Le numéro de série (par exemple 12/99) doit être imprimé ou en relief, et cohérent avec le produit."],
+    ],
+  };
+  const AUTH_GRADED = [
+    ["Numéro de certificat", "Saisissez-le sur le site de l'organisme : la carte, l'année et la note affichées doivent correspondre à votre boîtier."],
+    ["Boîtier", "Pas de fissure, de colle ni de trace de réouverture. Étiquette nette, polices régulières, code QR ou code-barres lisible."],
+    ["Carte dans le boîtier", "Comparez-la avec la photo du certificat quand l'organisme la publie. Une carte plus abîmée que la note annoncée est suspecte."],
+  ];
+  const CERT_LINKS = [["PSA", "https://www.psacard.com/cert"], ["Beckett (BGS)", "https://www.beckett.com/grading/card-lookup"], ["CGC", "https://www.cgccards.com/certlookup/"]];
+
+  function officialImageLinks(card) {
+    const game = GAMES[card.jeu];
+    const english = card.nom_anglais || card.nom;
+    const q = [english, card.extension, card.numero].filter(Boolean).join(" ");
+    const links = [];
+    if (card.jeu === "magic") links.push(["Scryfall", `https://scryfall.com/search?q=${enc(english)}`]);
+    if (game.cm) links.push(["Cardmarket", `https://www.cardmarket.com/fr/${game.cm}/Products/Search?searchString=${enc(english)}`]);
+    if (game.tcg) links.push(["TCGplayer", `https://www.tcgplayer.com/search/${game.tcg}/product?q=${enc(english)}`]);
+    links.push(["Images Google", `https://www.google.com/search?tbm=isch&q=${enc(`${q} carte officielle`)}`]);
+    return links;
+  }
+
+  const comparePrompt = (card) => `${EXPERT}
+
+Image 1 : la carte à vérifier (photo d'un exemplaire en main). Image 2 : une image officielle de référence de la même carte (capture d'une base de données). Carte attendue : ${[card.nom_anglais || card.nom, card.extension, card.numero].filter(Boolean).join(" · ")}.
+
+Compare les deux images élément par élément : cadre et bordures, couleurs et saturation, police et accents du nom et du texte, symbole d'extension et numéro, ligne de copyright et année, symboles (énergie, mana...), illustration (cadrage, netteté, trame), effet holo ou foil visible, centrage. Pour chaque élément, "constat" vaut "identique", "different" ou "non_visible" (photo trop floue, reflet, angle).
+Une photo ne permet jamais de certifier l'authenticité. Conclus par "niveau" : "concordant" (rien d'anormal, ce qui ne prouve rien), "differences" (écarts à examiner), "incoherent" (écarts nets avec la référence) ou "indeterminable". Les reflets, l'angle, l'éclairage et une image de référence qui correspond à une autre impression (réimpression, autre langue, autre extension) expliquent des écarts sans contrefaçon : mets "impression_differente" à true si c'est plausible.
+Réponds uniquement avec un objet JSON : {"niveau": "concordant|differences|incoherent|indeterminable", "elements": [{"nom": "", "constat": "identique|different|non_visible", "detail": "une phrase"}], "synthese": "deux phrases en français", "impression_differente": false}`;
+
+  function normalizeCompare(raw) {
+    const r = raw && typeof raw === "object" ? raw : {};
+    const niveau = ["concordant", "differences", "incoherent", "indeterminable"].includes(str(r.niveau)) ? str(r.niveau) : "indeterminable";
+    const elements = (Array.isArray(r.elements) ? r.elements : [])
+      .filter((e) => e && typeof e === "object")
+      .map((e) => ({ nom: str(e.nom), constat: ["identique", "different", "non_visible"].includes(str(e.constat)) ? str(e.constat) : "non_visible", detail: str(e.detail) }))
+      .filter((e) => e.nom)
+      .slice(0, 12);
+    return { niveau, elements, synthese: str(r.synthese), autreImpression: Boolean(r.impression_differente) };
+  }
+
   let cardSeq = 0;
   let currentCards = [];
 
@@ -904,6 +1009,7 @@ ${FORMAT}`;
       ["details", "Détails"],
       ["prix", "Prix"],
       ["courbe", "Courbe"],
+      ["auth", "Authenticité"],
     ];
     const panels = {
       details: el(
@@ -946,6 +1052,7 @@ ${FORMAT}`;
         example ? null : calibrationBlock()
       ),
       courbe: curvePanel(),
+      auth: authPanel(),
     };
     const buttons = tabs.map(([key, label], i) => {
       const b = el("button", { type: "button", role: "tab", "aria-selected": String(key === tab), "aria-controls": `${uid}-${key}` }, label);
@@ -957,6 +1064,115 @@ ${FORMAT}`;
       });
       return b;
     });
+
+    function authPanel() {
+      const a = card.authenticite;
+      const LEVELS = {
+        rien_de_suspect: ["ok", "Rien de suspect visible sur la photo", "Une photo ne prouve pas l'authenticité : contrôlez la carte en main avec la liste ci-dessous."],
+        a_verifier: ["warn", "À vérifier", "Certains points méritent un contrôle en main."],
+        suspect: ["bad", "Indices de contrefaçon sur la photo", "Ne payez pas avant d'avoir fait vérifier la carte."],
+        indeterminable: ["warn", "Photo insuffisante pour juger", "Reprenez la photo : carte entière, bien éclairée, sans reflet."],
+      };
+      const lv = a ? LEVELS[a.niveau] : null;
+      const bullets = (items) => el("ul", { class: "auth-list" }, items.map((t) => el("li", {}, t)));
+
+      // liste de contrôles à cocher
+      const items = [...(AUTH_BY_GAME[card.jeu] || AUTH_GENERIC), ...AUTH_COMMON];
+      const counter = el("span", { class: "muted small" }, `0 / ${items.length} contrôlés`);
+      const list = el("div", { class: "checks" });
+      items.forEach(([title, detail], i) => {
+        const id = `${uid}-chk${i}`;
+        const input = el("input", { type: "checkbox", id });
+        input.addEventListener("change", () => {
+          counter.textContent = `${list.querySelectorAll("input:checked").length} / ${items.length} contrôlés`;
+        });
+        list.append(el("div", { class: "check" }, input, el("label", { for: id }, el("strong", {}, title), el("span", { class: "small muted" }, detail))));
+      });
+
+      // comparaison avec une image officielle
+      let compareBlock = null;
+      if (!example) {
+        const canCompare = Boolean(sample && canImages && maxImages >= 2);
+        const mine = card.photoFile ? null : el("input", { type: "file", accept: "image/*", id: `${uid}-mine` });
+        const ref = el("input", { type: "file", accept: "image/*", id: `${uid}-ref` });
+        const msg = el("p", { class: "small", role: "status", hidden: true });
+        const go = el("button", { type: "button", class: "btn-line" }, "Comparer les deux images");
+        go.disabled = !canCompare;
+        go.addEventListener("click", async () => {
+          const mineFile = card.photoFile || (mine && mine.files[0]);
+          const refFile = ref.files[0];
+          msg.hidden = false;
+          if (!mineFile || !refFile) {
+            msg.textContent = "Ajoutez les deux images : votre carte et l'image officielle.";
+            return;
+          }
+          go.disabled = true;
+          msg.textContent = "Comparaison en cours… (jusqu'à une minute)";
+          try {
+            card.compare = normalizeCompare(await sample.json(comparePrompt(card), { images: [mineFile, refFile] }));
+            node.replaceWith(renderCard(card, { ...opts, open: true, tab: "auth" }));
+          } catch (e) {
+            msg.textContent = ERROR_COPY[e && e.code] || "La comparaison a échoué. Réessayez.";
+            go.disabled = false;
+          }
+        });
+        const CMP = {
+          concordant: ["ok", "Concordant avec la référence", "Rien d'anormal sur ces images, ce qui ne prouve pas l'authenticité."],
+          differences: ["warn", "Différences à examiner", "Contrôlez ces points en main."],
+          incoherent: ["bad", "Écarts nets avec la référence", "Ne payez pas avant d'avoir fait vérifier la carte."],
+          indeterminable: ["warn", "Images insuffisantes pour comparer", "Reprenez des photos nettes, de face, sans reflet."],
+        };
+        let result = null;
+        if (card.compare) {
+          const c = CMP[card.compare.niveau];
+          result = el(
+            "div",
+            { class: "tab" },
+            el("div", { class: `auth-banner ${c[0]}` }, el("strong", {}, c[1]), el("p", { class: "small" }, card.compare.synthese || c[2])),
+            card.compare.autreImpression ? el("p", { class: "small muted" }, "L'image de référence correspond peut-être à une autre impression : vérifiez l'extension et la langue.") : null,
+            el(
+              "ul",
+              { class: "cmp-list" },
+              card.compare.elements.map((e) => el("li", { class: e.constat === "identique" ? "cmp-same" : e.constat === "different" ? "cmp-diff" : "cmp-na" }, el("span", { class: "cmp-mark" }, e.constat === "identique" ? "✓" : e.constat === "different" ? "≠" : "?"), el("span", {}, el("strong", {}, e.nom), " : ", e.detail)))
+            )
+          );
+        }
+        compareBlock = el(
+          "div",
+          { class: "calib" },
+          el("span", { class: "label" }, "Comparer avec la carte officielle"),
+          el("p", { class: "small muted" }, "Ouvrez l'image officielle d'une de ces sources, faites une capture d'écran, puis ajoutez-la ici avec la photo de votre carte."),
+          linkRow(officialImageLinks(card)),
+          card.photoFile ? el("p", { class: "small muted" }, "La photo de votre carte est déjà fournie (celle que vous venez d'analyser).") : el("label", { for: `${uid}-mine` }, "Photo de votre carte"),
+          mine,
+          el("label", { for: `${uid}-ref` }, "Image officielle (capture d'écran)"),
+          ref,
+          canCompare ? null : el("p", { class: "small muted" }, "La comparaison demande de pouvoir envoyer deux images à la fois, ce qui n'est pas possible dans cette vue."),
+          go,
+          msg,
+          result
+        );
+      }
+
+      return el(
+        "div",
+        { class: "tab", id: `${uid}-auth`, role: "tabpanel", hidden: tab !== "auth" },
+        el("div", { class: `auth-banner ${lv ? lv[0] : "neutral"}` }, el("strong", {}, lv ? lv[1] : "Authenticité non analysée"), el("p", { class: "small" }, lv ? lv[2] : "Aucune photo n'a été analysée pour cette carte. Photographiez-la, ou comparez-la à une carte officielle ci-dessous.")),
+        a && a.indices.length ? el("span", { class: "label" }, "Vu sur la photo") : null,
+        a && a.indices.length ? bullets(a.indices) : null,
+        a && a.points.length ? el("span", { class: "label" }, "À contrôler pour cette carte") : null,
+        a && a.points.length ? bullets(a.points) : null,
+        compareBlock,
+        el("div", { class: "calib" }, el("span", { class: "label" }, "Contrôles en main"), el("p", { class: "small muted" }, "Aucun contrôle seul ne prouve l'authenticité : plus vous en cochez, plus c'est fiable. En cas de doute sur une carte chère, faites-la authentifier."), counter, list),
+        el(
+          "div",
+          { class: "calib" },
+          el("span", { class: "label" }, "Carte déjà sous boîtier (PSA, BGS, CGC)"),
+          el("div", { class: "checks" }, AUTH_GRADED.map(([title, detail]) => el("div", { class: "check" }, el("label", {}, el("strong", {}, title), el("span", { class: "small muted" }, detail))))),
+          linkRow(CERT_LINKS)
+        )
+      );
+    }
 
     node = el(
       "details",
@@ -991,7 +1207,7 @@ ${FORMAT}`;
           el("span", { class: "more" }, "Fiche")
         )
       ),
-      el("div", { class: "details" }, el("div", { class: "seg", role: "tablist" }, buttons), panels.details, panels.prix, panels.courbe)
+      el("div", { class: "details" }, el("div", { class: "seg", role: "tablist" }, buttons), panels.details, panels.prix, panels.courbe, panels.auth)
     );
     return node;
   }
@@ -1084,6 +1300,7 @@ ${FORMAT}`;
         setStatus("");
         return;
       }
+      if (images && images.length === 1 && cards.length === 1) cards[0].photoFile = images[0];
       currentCards = cards;
       renderTotal(cards);
       renderIndex(cards);

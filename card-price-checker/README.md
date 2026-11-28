@@ -26,6 +26,7 @@ directement la recherche correspondante sur chaque place de marché.
 - Recherche par nom de carte, avec image, édition, numéro et rareté
 - **Recherche par photo** (📷) : prenez la carte en photo, le nom est lu automatiquement et la recherche se lance. On peut aussi **coller une photo** dans la recherche. La lecture se fait dans le navigateur (Tesseract.js), la photo n'est envoyée nulle part
 - Plusieurs prix par carte : normale, holo, foil, 1ère édition, tendance Cardmarket, moyenne sur 30 jours…
+- **Authenticité** : bouton 🔍 sur chaque carte, avec l'image officielle en grand à comparer, une liste de contrôles à cocher selon le jeu (toucher, lumière, loupe, polices, dos, tranche…) et la vérification des certificats PSA, BGS et CGC
 - Tri par pertinence, prix décroissant ou croissant, ou nom
 - **Ma liste** : suivez des cartes (☆) et gardez le prix relevé au moment de l'ajout (stockée dans le navigateur)
 - Liens « Comparer aussi sur » vers TCGplayer, Cardmarket, eBay et PriceCharting

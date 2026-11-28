@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).parent
-MODULES = ["games.js", "providers.js", "scan.js", "app.js"]  # ordre des dépendances
+MODULES = ["games.js", "providers.js", "scan.js", "authenticity.js", "app.js"]  # ordre des dépendances
 
 
 def strip_module_syntax(code: str) -> str:
