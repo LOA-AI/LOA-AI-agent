@@ -116,9 +116,9 @@
   .badge { background: var(--gold); color: var(--bg); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 8px; border-radius: 6px; }
   .badge.plain { background: transparent; color: var(--muted); border: 1px solid var(--line); }
   .details { padding: 0 12px 14px; display: flex; flex-direction: column; gap: 10px; }
-  .seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 4px; gap: 4px; }
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 4px; gap: 4px; }
   .seg button { border: 0; background: transparent; color: var(--muted); font: 600 0.92rem var(--font-body); min-height: 40px; border-radius: 10px; cursor: pointer; }
-  .seg button[aria-selected="true"] { background: var(--panel-strong); color: var(--ink); }
+  .seg button[aria-selected="true"], .seg button[aria-pressed="true"] { background: var(--panel-strong); color: var(--ink); }
   .tab { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
   .row { display: flex; justify-content: space-between; gap: 12px; font-size: 0.92rem; }
   .row span:first-child { color: var(--muted); flex-shrink: 0; }
@@ -140,6 +140,32 @@
   .calib textarea:focus, .calib select:focus { outline: none; border-color: var(--accent); }
   .btn-line { min-height: 46px; border-radius: 12px; border: 1px solid var(--accent); background: transparent; color: var(--accent); font: 600 0.92rem var(--font-body); cursor: pointer; }
   .calib-result { background: var(--panel-strong); border-radius: 12px; padding: 10px 12px; font-size: 0.88rem; }
+  .index { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .chart { display: flex; flex-direction: column; gap: 10px; }
+  .chart-head { display: flex; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; min-height: 2rem; }
+  .chart-value { font-family: var(--font-display); font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .chart-change { font-weight: 700; font-size: 0.92rem; padding: 2px 8px; border-radius: 8px; background: var(--panel-strong); }
+  .chart-change.up { color: var(--accent); }
+  .chart-change.down { color: var(--warn); }
+  .ranges { margin: 0; }
+  .ranges button { min-height: 34px; font-size: 0.82rem; }
+  .chart svg { width: 100%; height: auto; display: block; touch-action: pan-y; cursor: crosshair; }
+  .ch-grid { stroke: var(--line); stroke-width: 1; }
+  .ch-axis { fill: var(--muted); font: 500 10.5px var(--font-body); }
+  .ch-line { fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+  .ch-dashed { stroke-dasharray: 6 5; }
+  .ch-gold { stroke: var(--gold); }
+  .ch-area { fill: var(--accent); opacity: 0.13; stroke: none; }
+  .ch-dot { fill: var(--ink); opacity: 0.85; }
+  .ch-dot-gold { fill: var(--gold); }
+  .ch-guide { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+  .ch-cursor { fill: var(--accent); stroke: var(--bg); stroke-width: 2; }
+  .chart-read { font-size: 0.82rem; color: var(--muted); min-height: 1.3em; }
+  .chart-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.78rem; color: var(--muted); }
+  .chart-legend .sw { display: inline-block; width: 16px; margin-right: 6px; vertical-align: middle; border-top: 2.5px solid var(--accent); }
+  .chart-legend .sw.dashed { border-top-style: dashed; }
+  .chart-legend .sw.gold { border-top-color: var(--gold); }
+  .chart-legend .sw.dots { width: 8px; height: 8px; border: 0; border-radius: 50%; background: var(--ink); }
   .skeleton { height: 96px; border-radius: 22px; border: 1px solid var(--line); background: linear-gradient(90deg, var(--panel) 25%, var(--panel-strong) 50%, var(--panel) 75%); background-size: 200% 100%; animation: shimmer 1.3s linear infinite; }
   @keyframes shimmer { to { background-position: -200% 0; } }
 
@@ -201,6 +227,7 @@
   <p class="status" id="status" role="status" aria-live="polite"></p>
 
   <div class="panel total" id="total" hidden><strong id="total-value"></strong><span class="muted small" id="total-label"></span></div>
+  <section class="panel index" id="index-panel" aria-label="Évolution de la valeur" hidden></section>
   <div class="photos" id="photos" hidden></div>
   <div class="section-head"><h2 id="results-title">Exemple de fiche</h2></div>
   <section class="results" id="results" aria-labelledby="results-title"></section>
@@ -276,10 +303,11 @@
 
   const PER_CARD = `Rareté : donne la rareté imprimée (symbole ou mention), un niveau de 1 (courante) à 5 (exceptionnelle) qui tient compte de la version et du tirage, et une explication de deux phrases maximum : comment reconnaître cette rareté sur la carte, à quelle fréquence on la trouve, et ce qui distinguerait une version plus rare de la même carte.
 Tirage : donne la quantité de cartes émises. "exact" seulement si le chiffre est imprimé sur la carte (carte numérotée de type 12/99 comme numéro de série) ou annoncé officiellement. "estime" si tu connais un ordre de grandeur crédible (tirage limité d'une édition, promo à tirage connu) et dans ce cas écris-le avec "environ". Sinon "inconnu" avec une valeur vide : les éditeurs publient rarement leurs tirages. N'invente jamais un chiffre. Attention : le numéro de collection (ex. 4/102) n'est PAS le tirage, c'est la place de la carte dans la série.
+Tendance : estime le prix moyen d'un exemplaire neuf non gradé de cette carte il y a 36, 24, 12, 6 et 3 mois, puis aujourd'hui (mois_0), d'après ce que tu sais des prix passés. Mets null pour un repère si la carte n'existait pas encore ou si tu n'as aucune idée du prix à cette date : ce sont des ordres de grandeur, ne simule jamais une précision. Ajoute une phrase sur la cause principale des variations (réédition, sortie d'une série, effet de mode, retrait de la vente...).
 Cote : estime une fourchette de prix de marché actuelle en euros, non gradée, pour CHACUN des quatre états (neuve = near mint, excellente, jouee, abimee), d'après tes connaissances des prix Cardmarket, TCGplayer et eBay. Les prix doivent décroître avec l'état. Donne aussi la fourchette pour un exemplaire gradé PSA 8, PSA 9 et PSA 10 ; les prix doivent croître avec la note. Si cette carte n'est presque jamais gradée ou si tu n'as aucun repère de prix, mets null pour la note concernée plutôt que d'inventer.`;
 
   const FORMAT = `Réponds uniquement avec un objet JSON, sans autre texte, de cette forme :
-{"cartes": [{"position": "", "nom": "nom imprimé", "nom_anglais": "nom anglais officiel", "jeu": "pokemon|magic|yugioh|lorcana|onepiece|dragonball|digimon|fleshandblood|starwars|sport|autre", "extension": "", "numero": "", "langue": "", "version": "holo, reverse, foil, 1ère édition, full art... ou chaîne vide", "rarete": "rareté imprimée", "rarete_niveau": 3, "rarete_explication": "", "tirage": {"valeur": "ex. 25 exemplaires, environ 100 000, ou chaîne vide", "fiabilite": "exact|estime|inconnu", "explication": "une phrase : d'où vient ce chiffre, ou pourquoi il est inconnu"}, "etat_estime": "neuve|excellente|jouee|abimee|indetermine", "etat_remarques": "", "prix_eur": {"neuve": [min, max], "excellente": [min, max], "jouee": [min, max], "abimee": [min, max]}, "prix_psa_eur": {"8": [min, max], "9": [min, max], "10": [min, max]}, "confiance": "haute|moyenne|faible", "remarques": ""}], "remarques_generales": ""}
+{"cartes": [{"position": "", "nom": "nom imprimé", "nom_anglais": "nom anglais officiel", "jeu": "pokemon|magic|yugioh|lorcana|onepiece|dragonball|digimon|fleshandblood|starwars|sport|autre", "extension": "", "numero": "", "langue": "", "version": "holo, reverse, foil, 1ère édition, full art... ou chaîne vide", "rarete": "rareté imprimée", "rarete_niveau": 3, "rarete_explication": "", "tirage": {"valeur": "ex. 25 exemplaires, environ 100 000, ou chaîne vide", "fiabilite": "exact|estime|inconnu", "explication": "une phrase : d'où vient ce chiffre, ou pourquoi il est inconnu"}, "tendance": {"mois_36": [min, max], "mois_24": [min, max], "mois_12": [min, max], "mois_6": [min, max], "mois_3": [min, max], "mois_0": [min, max], "explication": "une phrase sur la cause des variations"}, "etat_estime": "neuve|excellente|jouee|abimee|indetermine", "etat_remarques": "", "prix_eur": {"neuve": [min, max], "excellente": [min, max], "jouee": [min, max], "abimee": [min, max]}, "prix_psa_eur": {"8": [min, max], "9": [min, max], "10": [min, max]}, "confiance": "haute|moyenne|faible", "remarques": ""}], "remarques_generales": ""}
 Tous les textes sont en français.`;
 
   const PHOTO_PROMPT = `${EXPERT}
@@ -360,6 +388,11 @@ ${FORMAT}`;
         const fiabilite = ["exact", "estime"].includes(str(t.fiabilite)) && str(t.valeur) ? str(t.fiabilite) : "inconnu";
         return { valeur: fiabilite === "inconnu" ? "" : str(t.valeur), fiabilite, explication: str(t.explication) };
       })(),
+      tendance: (() => {
+        const t = raw.tendance && typeof raw.tendance === "object" ? raw.tendance : {};
+        const pts = [36, 24, 12, 6, 3, 0].map((m) => { const p = pair(t[`mois_${m}`]); return p ? { m, v: (p[0] + p[1]) / 2 } : null; }).filter(Boolean);
+        return { pts: pts.length >= 3 ? pts : [], explication: str(t.explication) };
+      })(),
       etat: GRADE_NAMES[str(raw.etat_estime)] ? str(raw.etat_estime) : null,
       etatRemarques: str(raw.etat_remarques),
       prix: Object.fromEntries(GRADES.map(([key]) => [key, pair(prix[key])])),
@@ -409,30 +442,28 @@ ${FORMAT}`;
     return Number.isFinite(n) && n > 0 ? n : null;
   }
 
-  // Un prix par ligne, ou du texte copié : on garde les montants suivis ou précédés de « € » / « EUR »
-  // et on ignore les frais de port (« + 3,50 € »).
-  function parsePrices(text) {
+  // Montants suivis ou précédés de « € » / « EUR » ; les frais de port (« + 3,50 € ») sont ignorés.
+  function linePrices(line, allowBare) {
     const amount = "(\\d{1,3}(?:[ .\\u00a0\\u202f]\\d{3})+(?:,\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)";
+    const re = new RegExp(`(\\+\\s*)?(?:(?:EUR|€)\\s*${amount}|${amount}\\s*(?:€|EUR))`, "gi");
     const out = [];
-    for (const raw of String(text).split(/\n/)) {
-      const line = raw.trim();
-      if (!line) continue;
-      const re = new RegExp(`(\\+\\s*)?(?:(?:EUR|€)\\s*${amount}|${amount}\\s*(?:€|EUR))`, "gi");
-      let m;
-      let found = false;
-      while ((m = re.exec(line))) {
-        found = true;
-        if (m[1]) continue;
-        const v = toNumber(m[2] || m[3]);
-        if (v !== null) out.push(v);
-      }
-      if (!found) {
-        const bare = line.match(new RegExp(`^${amount}$`));
-        const v = bare ? toNumber(bare[1]) : null;
-        if (v !== null) out.push(v);
-      }
+    let found = false;
+    let m;
+    while ((m = re.exec(line))) {
+      found = true;
+      if (m[1]) continue;
+      const v = toNumber(m[2] || m[3]);
+      if (v !== null) out.push(v);
+    }
+    if (!found && allowBare) {
+      const bare = line.match(new RegExp(`^${amount}$`));
+      const v = bare ? toNumber(bare[1]) : null;
+      if (v !== null) out.push(v);
     }
     return out;
+  }
+  function parsePrices(text) {
+    return String(text).split(/\n/).flatMap((l) => (l.trim() ? linePrices(l.trim(), true) : []));
   }
 
   const quantile = (sorted, p) => {
@@ -467,6 +498,7 @@ ${FORMAT}`;
       basis = `${listed.kept} annonce(s), médiane ${fmt(listed.median)}, avec une décote indicative de 15 % (prix demandé, pas prix de vente)`;
     }
     const mid = (target[0] + target[1]) / 2;
+    card.calibreMid = mid;
     const before = card.prixClaude[grade];
     const beforeMid = before ? (before[0] + before[1]) / 2 : null;
     const ratio = beforeMid ? mid / beforeMid : null;
@@ -490,6 +522,267 @@ ${FORMAT}`;
     for (const [key] of GRADES) card.prix[key] = card.prixClaude[key] ? [...card.prixClaude[key]] : null;
     card.calibre = "";
     refreshCote(card);
+  }
+
+  // ---- courbe de prix (tendance approximative, ventes collées, relevés) ----
+  const MONTH_MS = 30.44 * 864e5;
+  const DAY_MS = 864e5;
+  const RANGES = [["6 mois", 6], ["1 an", 12], ["3 ans", 36], ["Tout", null]];
+  const axisCompact = new Intl.NumberFormat("fr-FR", { notation: "compact", maximumFractionDigits: 1 });
+  const axisDate = new Intl.DateTimeFormat("fr-FR", { month: "short", year: "2-digit" });
+  const readDate = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+  const axisEuro = (v) => (v >= 1000 ? `${axisCompact.format(v)} €` : v >= 10 ? `${Math.round(v)} €` : `${v.toFixed(2).replace(".", ",")} €`);
+
+  function interp(pts, t) {
+    if (!pts.length) return null;
+    if (t <= pts[0].t) return pts[0].v;
+    for (let i = 1; i < pts.length; i++) {
+      if (t <= pts[i].t) {
+        const a = pts[i - 1];
+        const b = pts[i];
+        return a.v + (b.v - a.v) * ((t - a.t) / (b.t - a.t || 1));
+      }
+    }
+    return pts[pts.length - 1].v;
+  }
+
+  function niceTicks(lo, hi) {
+    if (hi - lo < 1e-9) { lo *= 0.9; hi = hi * 1.1 || 1; }
+    const raw = (hi - lo) / 4;
+    const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const norm = raw / mag;
+    const step = (norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10) * mag;
+    const ticks = [];
+    for (let v = Math.floor(lo / step) * step; v <= hi + step * 0.01; v += step) ticks.push(Math.round(v * 1e6) / 1e6);
+    return ticks;
+  }
+
+  function monthlyMedians(sales) {
+    const groups = new Map();
+    for (const p of sales) {
+      const d = new Date(p.t);
+      const key = d.getUTCFullYear() * 12 + d.getUTCMonth();
+      groups.set(key, [...(groups.get(key) || []), p.v]);
+    }
+    return [...groups.entries()].sort((x, y) => x[0] - y[0]).map(([key, vals]) => {
+      const sorted = vals.sort((x, y) => x - y);
+      return { t: Date.UTC(Math.floor(key / 12), key % 12, 15, 12), v: quantile(sorted, 0.5) };
+    });
+  }
+
+  function chartBlock(series, primaryKey) {
+    const live = series.filter((s) => s.pts.length);
+    const wrap = el("div", { class: "chart" });
+    if (!live.length) {
+      wrap.append(el("p", { class: "small muted" }, "Pas encore de courbe : Claude n'a pas de repère de prix passé pour cette carte. Collez des ventes eBay datées ci-dessous pour en tracer une."));
+      return wrap;
+    }
+    let rangeIdx = 2;
+    const head = el("div", { class: "chart-head" });
+    const stage = el("div", { class: "chart-stage" });
+    const read = el("p", { class: "chart-read" });
+    const hint = "Glissez le doigt ou la souris sur la courbe pour lire une valeur.";
+    const legend = el("div", { class: "chart-legend" }, live.map((s) => el("span", {}, el("i", { class: `sw ${s.style}` }), s.label)));
+    const chips = el(
+      "div",
+      { class: "seg ranges", role: "group", "aria-label": "Période" },
+      RANGES.map(([label], i) => {
+        const b = el("button", { type: "button", "aria-pressed": String(i === rangeIdx) }, label);
+        b.addEventListener("click", () => {
+          rangeIdx = i;
+          [...chips.children].forEach((c, j) => c.setAttribute("aria-pressed", String(j === i)));
+          draw();
+        });
+        return b;
+      })
+    );
+
+    function draw() {
+      const now = Date.now();
+      const months = RANGES[rangeIdx][1];
+      const since = months ? now - months * MONTH_MS : -Infinity;
+      const vis = live.map((s) => {
+        let pts = s.pts.filter((p) => p.t >= since);
+        if (s.style !== "dots" && Number.isFinite(since) && s.pts.length >= 2 && s.pts[0].t < since && s.pts[s.pts.length - 1].t > since) pts = [{ t: since, v: interp(s.pts, since) }, ...pts];
+        return { ...s, pts };
+      });
+      const all = vis.flatMap((s) => s.pts);
+      read.textContent = hint;
+      if (!all.length) {
+        head.replaceChildren();
+        stage.replaceChildren(el("p", { class: "small muted" }, "Aucune donnée sur cette période."));
+        return;
+      }
+      const W = 360, H = 210, L = 6, R = 48, T = 10, B = 24;
+      const tMin = Math.min(...all.map((p) => p.t));
+      const tMax = Math.max(now, ...all.map((p) => p.t));
+      const ticks = niceTicks(Math.min(...all.map((p) => p.v)), Math.max(...all.map((p) => p.v)));
+      const yMin = ticks[0];
+      const yMax = ticks[ticks.length - 1];
+      const x = (t) => L + ((t - tMin) / (tMax - tMin || 1)) * (W - L - R);
+      const y = (v) => T + (1 - (v - yMin) / (yMax - yMin || 1)) * (H - T - B);
+      const f = (n) => Math.round(n * 10) / 10;
+
+      const head1 = vis.find((s) => s.key === primaryKey && s.pts.length >= 2) || vis.find((s) => s.style !== "dots" && s.pts.length >= 2) || null;
+      let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Courbe de prix, de ${f(yMin)} à ${f(yMax)} euros">`;
+      svg += ticks.map((v) => `<line class="ch-grid" x1="${L}" x2="${W - R}" y1="${f(y(v))}" y2="${f(y(v))}"/><text class="ch-axis" x="${W - R + 6}" y="${f(y(v) + 3.5)}">${axisEuro(v)}</text>`).join("");
+      svg += [0, 1 / 3, 2 / 3, 1].map((q, i) => `<text class="ch-axis" x="${f(x(tMin + q * (tMax - tMin)))}" y="${H - 6}" text-anchor="${i === 0 ? "start" : i === 3 ? "end" : "middle"}">${axisDate.format(tMin + q * (tMax - tMin))}</text>`).join("");
+      if (head1 && head1.pts.length >= 2) {
+        const base = head1.pts.map((p) => `${f(x(p.t))} ${f(y(p.v))}`);
+        svg += `<path class="ch-area" d="M${base.join(" L")} L${f(x(head1.pts[head1.pts.length - 1].t))} ${f(y(yMin))} L${f(x(head1.pts[0].t))} ${f(y(yMin))} Z"/>`;
+      }
+      for (const s of vis) {
+        if (s.style === "dots") svg += s.pts.map((p) => `<circle class="ch-dot" cx="${f(x(p.t))}" cy="${f(y(p.v))}" r="3"/>`).join("");
+        else if (s.pts.length >= 2) svg += `<path class="ch-line${s.style === "dashed" ? " ch-dashed" : s.style === "gold" ? " ch-gold" : ""}" d="M${s.pts.map((p) => `${f(x(p.t))} ${f(y(p.v))}`).join(" L")}"/>`;
+        if (s.style === "gold") svg += s.pts.map((p) => `<circle class="ch-dot-gold" cx="${f(x(p.t))}" cy="${f(y(p.v))}" r="3.5"/>`).join("");
+      }
+      svg += `<line class="ch-guide" y1="${T}" y2="${H - B}" x1="0" x2="0" visibility="hidden"/><circle class="ch-cursor" r="4.5" cx="0" cy="0" visibility="hidden"/></svg>`;
+      stage.innerHTML = svg;
+
+      if (head1) {
+        const first = head1.pts[0].v;
+        const last = head1.pts[head1.pts.length - 1].v;
+        const pct = first ? (last / first - 1) * 100 : 0;
+        const rounded = Math.round(pct * 10) / 10;
+        head.replaceChildren(
+          el("strong", { class: "chart-value" }, fmt(last)),
+          el("span", { class: `chart-change ${rounded > 0 ? "up" : rounded < 0 ? "down" : ""}` }, rounded === 0 ? "0,0 % · stable" : `${rounded > 0 ? "▲ +" : "▼ −"}${Math.abs(rounded).toFixed(1).replace(".", ",")} %`),
+          el("span", { class: "muted small" }, `${months && head1.pts[0].t - since < MONTH_MS ? `sur ${RANGES[rangeIdx][0]}` : `depuis ${axisDate.format(head1.pts[0].t)}`}${head1.style === "dashed" ? " · tendance approximative" : ""}`)
+        );
+      } else {
+        const vals = all.map((p) => p.v).sort((p, q) => p - q);
+        head.replaceChildren(el("strong", { class: "chart-value" }, fmt(quantile(vals, 0.5))), el("span", { class: "muted small" }, `médiane de ${vals.length} vente(s)`));
+      }
+
+      const node = stage.querySelector("svg");
+      const guide = node.querySelector(".ch-guide");
+      const cursor = node.querySelector(".ch-cursor");
+      const showAt = (ev) => {
+        const rect = node.getBoundingClientRect();
+        const fx = Math.min(W - R, Math.max(L, ((ev.clientX - rect.left) / rect.width) * W));
+        const t = tMin + ((fx - L) / (W - L - R)) * (tMax - tMin);
+        let pt;
+        if (head1) pt = { t, v: interp(head1.pts, t) };
+        else pt = all.reduce((best, p) => (Math.abs(p.t - t) < Math.abs(best.t - t) ? p : best), all[0]);
+        guide.setAttribute("x1", f(x(pt.t)));
+        guide.setAttribute("x2", f(x(pt.t)));
+        cursor.setAttribute("cx", f(x(pt.t)));
+        cursor.setAttribute("cy", f(y(pt.v)));
+        guide.setAttribute("visibility", "visible");
+        cursor.setAttribute("visibility", "visible");
+        read.textContent = `${readDate.format(pt.t)} · ${fmt(pt.v)}`;
+      };
+      node.addEventListener("pointerdown", showAt);
+      node.addEventListener("pointermove", showAt);
+      node.addEventListener("pointerleave", () => {
+        guide.setAttribute("visibility", "hidden");
+        cursor.setAttribute("visibility", "hidden");
+        read.textContent = hint;
+      });
+    }
+    wrap.append(head, chips, stage, read, legend);
+    draw();
+    return wrap;
+  }
+
+  // ---- données de courbe gardées dans ce navigateur ----
+  const SERIES_KEY = "cote-photo.series.v1";
+  function loadStore() {
+    try {
+      const o = JSON.parse(localStorage.getItem(SERIES_KEY));
+      return o && typeof o === "object" ? o : {};
+    } catch {
+      return {};
+    }
+  }
+  function saveStore(o) {
+    try {
+      localStorage.setItem(SERIES_KEY, JSON.stringify(o));
+    } catch { /* stockage indisponible : la courbe reste affichée jusqu'au rechargement */ }
+  }
+  const cardKey = (c) => [c.nom_anglais || c.nom, c.extension, c.numero].map((x) => String(x || "").toLowerCase().replace(/\s+/g, " ").trim()).join("|");
+  function addStored(card, kind, pts) {
+    const store = loadStore();
+    const key = cardKey(card);
+    let list = store[key] || [];
+    for (const p of pts) {
+      if (kind === "releve") list = list.filter((q) => !(q.k === "releve" && Math.floor(q.t / DAY_MS) === Math.floor(p.t / DAY_MS)));
+      else if (list.some((q) => q.k === kind && q.t === p.t && q.v === p.v)) continue;
+      list.push({ k: kind, t: p.t, v: Math.round(p.v * 100) / 100 });
+    }
+    store[key] = list.sort((a, b) => a.t - b.t).slice(-300);
+    const keys = Object.keys(store);
+    if (keys.length > 60) delete store[keys[0]];
+    saveStore(store);
+  }
+  function clearStored(card) {
+    const store = loadStore();
+    delete store[cardKey(card)];
+    saveStore(store);
+  }
+
+  // ---- ventes datées collées depuis eBay ----
+  const MONTHS = { janv: 0, jan: 0, janvier: 0, févr: 1, fevr: 1, fév: 1, fev: 1, feb: 1, février: 1, fevrier: 1, mars: 2, mar: 2, avr: 3, apr: 3, avril: 3, mai: 4, may: 4, juin: 5, jun: 5, juil: 6, jul: 6, juillet: 6, août: 7, aout: 7, aug: 7, sept: 8, sep: 8, septembre: 8, oct: 9, octobre: 9, nov: 10, novembre: 10, déc: 11, dec: 11, décembre: 11, decembre: 11 };
+  function parseDateIn(line) {
+    const now = Date.now();
+    const build = (y, mo, d, yearGiven) => {
+      let t = Date.UTC(y, mo, d, 12);
+      if (!yearGiven && t > now + DAY_MS) t = Date.UTC(y - 1, mo, d, 12);
+      return t <= now + DAY_MS && t > now - 15 * 365 * DAY_MS && d >= 1 && d <= 31 ? t : null;
+    };
+    const thisYear = new Date().getUTCFullYear();
+    let m = line.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+    if (m) return build(+m[1], +m[2] - 1, +m[3], true);
+    m = line.match(/\b(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})\b/);
+    if (m) return build(+m[3], +m[2] - 1, +m[1], true);
+    const re = /\b(\d{1,2})\s+([A-Za-zÀ-ÿ]{3,9})\.?,?(?:\s+(\d{4}))?/g;
+    while ((m = re.exec(line))) {
+      const mo = MONTHS[m[2].toLowerCase()];
+      if (mo !== undefined) return build(m[3] ? +m[3] : thisYear, mo, +m[1], Boolean(m[3]));
+    }
+    return null;
+  }
+  // Une date puis le prix qui suit = une vente. Les prix sans date et les prix aberrants sont écartés.
+  function parseDatedSales(text) {
+    let pending = null;
+    let undated = 0;
+    let points = [];
+    for (const line of String(text).split(/\n/)) {
+      const d = parseDateIn(line);
+      if (d !== null) pending = d;
+      const prices = linePrices(line, false);
+      if (!prices.length) continue;
+      if (pending !== null) { points.push({ t: pending, v: prices[0] }); pending = null; } else undated++;
+    }
+    let dropped = 0;
+    if (points.length >= 4) {
+      const med = quantile(points.map((p) => p.v).sort((a, b) => a - b), 0.5);
+      const kept = points.filter((p) => p.v >= med * 0.4 && p.v <= med * 2.5);
+      dropped = points.length - kept.length;
+      points = kept;
+    }
+    return { points, dropped, undated };
+  }
+
+  // ---- indice de la sélection (somme des tendances) ----
+  function renderIndex(cards) {
+    const panel = $("index-panel");
+    const withTrend = cards.filter((c) => c.tendance.pts.length >= 3);
+    const common = [36, 24, 12, 6, 3, 0].filter((m) => withTrend.every((c) => c.tendance.pts.some((p) => p.m === m)));
+    if (withTrend.length < 2 || common.length < 3) {
+      panel.hidden = true;
+      panel.replaceChildren();
+      return;
+    }
+    const now = Date.now();
+    const pts = common.map((m) => ({ t: now - m * MONTH_MS, v: withTrend.reduce((sum, c) => sum + c.tendance.pts.find((p) => p.m === m).v, 0) }));
+    const missing = cards.length - withTrend.length;
+    panel.hidden = false;
+    panel.replaceChildren(
+      el("h2", {}, "Évolution de la valeur"),
+      el("p", { class: "small muted" }, `Somme de ${withTrend.length} cartes, à l'état neuf, d'après la tendance approximative de Claude.${missing ? ` ${missing} carte(s) sans repère de prix passé ne sont pas comptées.` : ""}`),
+      chartBlock([{ key: "index", label: "Valeur totale estimée (approximative)", style: "dashed", pts }], "index")
+    );
   }
 
   let cardSeq = 0;
@@ -520,6 +813,7 @@ ${FORMAT}`;
           out.textContent = result.error;
           return;
         }
+        addStored(card, "releve", [{ t: Date.now(), v: card.calibreMid }]);
         node.replaceWith(renderCard(card, { ...opts, open: true, tab: "prix" }));
         renderTotal(currentCards);
       });
@@ -547,9 +841,69 @@ ${FORMAT}`;
         undo
       );
     }
+
+    function curvePanel() {
+      const stored = example ? [] : loadStore()[cardKey(card)] || [];
+      const byKind = (k) => stored.filter((p) => p.k === k).map(({ t, v }) => ({ t, v })).sort((a, b) => a.t - b.t);
+      const sales = byKind("vente");
+      const releves = byKind("releve");
+      const now = Date.now();
+      const trend = card.tendance.pts.map((p) => ({ t: now - p.m * MONTH_MS, v: p.v }));
+      const monthly = monthlyMedians(sales);
+      const series = [
+        { key: "trend", label: "Tendance estimée par Claude (approximative)", style: "dashed", pts: trend },
+        { key: "monthly", label: "Médiane mensuelle des ventes collées", style: "line", pts: monthly },
+        { key: "releves", label: "Mes relevés calibrés", style: "gold", pts: releves },
+        { key: "ventes", label: "Ventes collées", style: "dots", pts: sales },
+      ];
+      const primaryKey = trend.length >= 3 ? "trend" : monthly.length >= 3 ? "monthly" : releves.length >= 2 ? "releves" : null;
+
+      const box = el("textarea", { id: `${uid}-sales`, rows: "4", placeholder: "Collez le texte de la page eBay « vendus », ou une vente par ligne :\n14 nov. 2026  12,50 €" });
+      const note = el("p", { class: "small calib-result", role: "status", hidden: !card.curveNote }, card.curveNote || "");
+      const add = el("button", { type: "button", class: "btn-line" }, "Ajouter ces ventes à la courbe");
+      add.addEventListener("click", () => {
+        const res = parseDatedSales(box.value);
+        if (!res.points.length) {
+          note.hidden = false;
+          note.textContent = "Aucune vente datée reconnue. Il faut une date et un prix : « Vendu le 14 nov. 2026 » puis « 12,50 EUR », ou « 14/11/2026 12,50 € » sur une ligne.";
+          return;
+        }
+        addStored(card, "vente", res.points);
+        card.curveNote = `${res.points.length} vente(s) ajoutée(s)${res.dropped ? `, ${res.dropped} prix aberrant(s) écarté(s)` : ""}${res.undated ? `, ${res.undated} prix sans date ignoré(s)` : ""}.`;
+        node.replaceWith(renderCard(card, { ...opts, open: true, tab: "courbe" }));
+      });
+      const clear = stored.length ? el("button", { type: "button", class: "link-btn" }, "Effacer mes données de cette carte") : null;
+      if (clear) {
+        clear.addEventListener("click", () => {
+          clearStored(card);
+          card.curveNote = "";
+          node.replaceWith(renderCard(card, { ...opts, open: true, tab: "courbe" }));
+        });
+      }
+      return el(
+        "div",
+        { class: "tab", id: `${uid}-courbe`, role: "tabpanel", hidden: tab !== "courbe" },
+        chartBlock(series, primaryKey),
+        card.tendance.explication ? el("p", { class: "small" }, card.tendance.explication) : null,
+        example
+          ? null
+          : el(
+              "div",
+              { class: "calib" },
+              el("span", { class: "label" }, "Tracer une courbe réelle"),
+              el("p", { class: "small muted" }, "La courbe en pointillés est une tendance approximative de Claude, pas un historique de marché. Pour une courbe réelle, collez les ventes eBay avec leurs dates (lien « eBay · vendus » de l'onglet Prix). Elles restent enregistrées dans ce navigateur."),
+              el("label", { for: `${uid}-sales` }, "Ventes réalisées, avec leurs dates"),
+              box,
+              add,
+              note,
+              clear
+            )
+      );
+    }
     const tabs = [
       ["details", "Détails"],
       ["prix", "Prix"],
+      ["courbe", "Courbe"],
     ];
     const panels = {
       details: el(
@@ -591,6 +945,7 @@ ${FORMAT}`;
         example ? null : linkRow(psaLinks(card)),
         example ? null : calibrationBlock()
       ),
+      courbe: curvePanel(),
     };
     const buttons = tabs.map(([key, label], i) => {
       const b = el("button", { type: "button", role: "tab", "aria-selected": String(key === tab), "aria-controls": `${uid}-${key}` }, label);
@@ -636,7 +991,7 @@ ${FORMAT}`;
           el("span", { class: "more" }, "Fiche")
         )
       ),
-      el("div", { class: "details" }, el("div", { class: "seg", role: "tablist" }, buttons), panels.details, panels.prix)
+      el("div", { class: "details" }, el("div", { class: "seg", role: "tablist" }, buttons), panels.details, panels.prix, panels.courbe)
     );
     return node;
   }
@@ -714,6 +1069,7 @@ ${FORMAT}`;
     setStatus(waiting, { busy: true });
     showPhotos(images || []);
     $("total").hidden = true;
+    $("index-panel").hidden = true;
     $("results-title").textContent = "Analyse en cours";
     $("results").replaceChildren(...Array.from({ length: Math.min(expected, 4) }, () => el("div", { class: "skeleton" })));
     try {
@@ -730,6 +1086,7 @@ ${FORMAT}`;
       }
       currentCards = cards;
       renderTotal(cards);
+      renderIndex(cards);
       const many = cards.length > 1;
       $("results-title").textContent = many ? `${cards.length} cartes reconnues` : "Carte reconnue";
       $("results").replaceChildren(...cards.map((c, i) => renderCard(c, { mode, index: many ? i : null, open: cards.length <= 2 })));
@@ -826,6 +1183,7 @@ ${FORMAT}`;
         version: "Holo, édition illimitée", rarete: "Rare holographique", rarete_niveau: 4,
         tirage: { valeur: "", fiabilite: "inconnu", explication: "Le tirage de cette carte n'a jamais été publié. Le numéro 4/102 est sa place dans la série, pas le nombre d'exemplaires." },
         rarete_explication: "L'étoile noire en bas à droite indique une carte rare ; l'illustration brillante en fait une holo, environ une par trois boosters à l'époque. Un tampon « Édition 1 » à gauche de l'illustration la rendrait bien plus rare.",
+        tendance: { mois_36: [200, 300], mois_24: [260, 380], mois_12: [300, 450], mois_6: [320, 500], mois_3: [340, 540], mois_0: [350, 600], explication: "Exemple de courbe : les chiffres sont inventés pour montrer l'affichage." },
         etat_estime: "excellente", etat_remarques: "Léger blanchiment des bords, fines rayures sur la partie holo. (Chiffres d'illustration, pas une cote réelle.)",
         prix_eur: { neuve: [350, 600], excellente: [200, 350], jouee: [110, 200], abimee: [50, 110] }, prix_psa_eur: { 8: [700, 1000], 9: [1400, 2200], 10: [3000, 6000] }, confiance: "haute",
       }),
