@@ -185,6 +185,12 @@
   .cmp-diff .cmp-mark { color: var(--warn); }
   .cmp-na .cmp-mark { color: var(--muted); }
   .calib input[type="file"] { width: 100%; font: 400 0.88rem var(--font-body); color: var(--ink); }
+  .score { font-family: var(--font-display); font-size: 2.1rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .score small { font-size: 0.95rem; color: var(--muted); font-weight: 500; }
+  .gauge { height: 10px; border-radius: 6px; background: var(--panel-strong); overflow: hidden; }
+  .gauge > i { display: block; height: 100%; border-radius: 6px; background: var(--accent); }
+  .gauge.warn > i { background: var(--gold); }
+  .gauge.bad > i { background: var(--warn); }
   .skeleton { height: 96px; border-radius: 22px; border: 1px solid var(--line); background: linear-gradient(90deg, var(--panel) 25%, var(--panel-strong) 50%, var(--panel) 75%); background-size: 200% 100%; animation: shimmer 1.3s linear infinite; }
   @keyframes shimmer { to { background-position: -200% 0; } }
 
@@ -862,6 +868,69 @@ ${FORMAT}`;
     return links;
   }
 
+  // ---- vérification automatique sur la photo ----
+  const CRITERIA = Object.fromEntries(
+    [["Cadre et bordures", 10], ["Couleurs", 10], ["Police et texte", 15], ["Symbole d'extension et numéro", 10], ["Copyright et année", 10], ["Illustration et impression", 15], ["Holo ou foil", 15], ["Centrage et découpe", 5], ["Dos de la carte", 5], ["Boîtier gradé", 5]].map(([nom, poids]) => [nom.toLowerCase(), [nom, poids]])
+  );
+  const CORE_WEIGHT = 90;
+
+  // Part des éléments lisibles qui concordent, pondérée, avec plafonds. Ce n'est pas une probabilité.
+  function authScore(criteres) {
+    let visible = 0, ok = 0, core = 0, grave = 0;
+    for (const c of criteres) {
+      if (c.resultat === "non_visible") continue;
+      visible += c.poids;
+      if (c.nom !== "Dos de la carte" && c.nom !== "Boîtier gradé") core += c.poids;
+      if (c.resultat === "conforme") ok += c.poids;
+      if (c.grave) grave++;
+    }
+    if (!visible) return { score: null, reasons: ["Aucun élément n'est lisible sur la photo."] };
+    const reasons = [];
+    let cap = 90;
+    if (core / CORE_WEIGHT < 0.5) { cap = Math.min(cap, 60); reasons.push("Moins de la moitié des éléments sont lisibles sur la photo : score plafonné à 60."); }
+    if (grave) { cap = Math.min(cap, 35); reasons.push(`${grave} écart(s) typique(s) d'une contrefaçon : score plafonné à 35.`); }
+    const base = (ok / visible) * 100;
+    if (base > 90 && !reasons.length) reasons.push("Une photo ne prouve jamais l'authenticité : score plafonné à 90.");
+    return { score: Math.round(Math.min(base, cap)), reasons };
+  }
+
+  function normalizeScan(raw) {
+    const r = raw && typeof raw === "object" ? raw : {};
+    const seen = new Set();
+    const criteres = (Array.isArray(r.criteres) ? r.criteres : [])
+      .filter((c) => c && typeof c === "object")
+      .map((c) => {
+        const def = CRITERIA[str(c.nom).toLowerCase()];
+        if (!def) return null;
+        const resultat = ["conforme", "ecart", "non_visible"].includes(str(c.resultat)) ? str(c.resultat) : "non_visible";
+        return { nom: def[0], poids: def[1], resultat, grave: Boolean(c.grave) && resultat === "ecart", detail: str(c.detail) };
+      })
+      .filter((c) => c && !seen.has(c.nom) && seen.add(c.nom));
+    const b = r.boitier && typeof r.boitier === "object" ? r.boitier : null;
+    const boitier = b && (str(b.note) || str(b.numero_cert) || str(b.organisme))
+      ? { organisme: str(b.organisme), note: str(b.note), cert: str(b.numero_cert).replace(/\D/g, ""), nom: str(b.nom_etiquette), concordant: b.concordant !== false, remarque: str(b.remarque) }
+      : null;
+    if (boitier && !boitier.concordant) {
+      const slab = criteres.find((c) => c.nom === "Boîtier gradé");
+      if (slab) { slab.resultat = "ecart"; slab.grave = true; }
+      else criteres.push({ nom: "Boîtier gradé", poids: 5, resultat: "ecart", grave: true, detail: boitier.remarque || "Les informations de l'étiquette ne concordent pas avec la carte." });
+    }
+    const qp = r.qualite_psa && typeof r.qualite_psa === "object" ? r.qualite_psa : {};
+    return { criteres, boitier, qualite: { note: str(qp.note), raison: str(qp.raison) }, synthese: str(r.synthese), ...authScore(criteres) };
+  }
+
+  const authPrompt = (card) => `${EXPERT}
+
+Les images jointes montrent une ou plusieurs cartes. Analyse uniquement cette carte : ${[card.nom_anglais || card.nom, card.extension, card.numero].filter(Boolean).join(" · ")}${card.position ? ` (position : ${card.position})` : ""}.
+
+Compare ce que tu vois avec l'aspect des exemplaires authentiques de cette carte et de cette extension que tu connais, en particulier ceux conservés dans des boîtiers PSA notés 9 ou 10 (impression nette, centrage, couleurs, finition du holo ou du foil). Tu n'as accès à aucune base d'images : reste honnête sur ce que tu connais réellement et utilise "non_visible" quand tu ne peux pas juger.
+Pour chaque critère, "resultat" vaut "conforme", "ecart" ou "non_visible" (photo trop floue, reflet, angle, élément absent de l'image). Mets "grave": true seulement pour un écart typique d'une contrefaçon (mauvaise police, trame d'impression en lignes ou en pixels, holo plat, symbole d'extension absent ou incohérent, numéro impossible pour l'extension). Les reflets, l'angle de prise de vue et l'usure ne sont pas des écarts d'authenticité.
+Critères (utilise exactement ces noms) : "Cadre et bordures", "Couleurs", "Police et texte", "Symbole d'extension et numéro", "Copyright et année", "Illustration et impression", "Holo ou foil", "Centrage et découpe", "Dos de la carte", "Boîtier gradé".
+Si la carte est dans un boîtier gradé (PSA, BGS, CGC), lis l'étiquette : organisme, note, nom de la carte, numéro de certificat, et indique si ces informations concordent avec la carte visible. Sinon mets "boitier" à null.
+Donne aussi "qualite_psa" : la note PSA à laquelle l'état visible semble comparable ("10", "9", "8", "7 ou moins" ou "indeterminable"), avec une raison courte.
+Réponds uniquement avec un objet JSON :
+{"criteres": [{"nom": "", "resultat": "conforme|ecart|non_visible", "grave": false, "detail": "une phrase"}], "boitier": {"organisme": "", "note": "", "numero_cert": "", "nom_etiquette": "", "concordant": true, "remarque": ""}, "qualite_psa": {"note": "", "raison": ""}, "synthese": "deux phrases en français"}`;
+
   let cardSeq = 0;
   let currentCards = [];
 
@@ -1049,10 +1118,84 @@ ${FORMAT}`;
         });
         list.append(el("div", { class: "check" }, input, el("label", { for: id }, el("strong", {}, title), el("span", { class: "small muted" }, detail))));
       });
+      // vérification automatique sur la photo
+      let scanBlock = null;
+      if (!example) {
+        const hasPhoto = Boolean(card.sourceImages && card.sourceImages.length);
+        const canScan = Boolean(sample && canImages);
+        const photo = hasPhoto ? null : el("input", { type: "file", accept: "image/*", id: `${uid}-authphoto` });
+        const msg = el("p", { class: "small", role: "status", hidden: true });
+        const go = el("button", { type: "button", class: "btn-line" }, card.authScan ? "Relancer l'analyse" : "Analyser l'authenticité sur la photo");
+        go.disabled = !canScan;
+        go.addEventListener("click", async () => {
+          const imgs = hasPhoto ? card.sourceImages : photo && photo.files[0] ? [photo.files[0]] : [];
+          msg.hidden = false;
+          if (!imgs.length) {
+            msg.textContent = "Ajoutez d'abord une photo de la carte.";
+            return;
+          }
+          go.disabled = true;
+          msg.textContent = "Analyse en cours… (jusqu'à une minute)";
+          try {
+            card.authScan = normalizeScan(await sample.json(authPrompt(card), { images: imgs.slice(0, maxImages) }));
+            node.replaceWith(renderCard(card, { ...opts, open: true, tab: "auth" }));
+          } catch (e) {
+            msg.textContent = ERROR_COPY[e && e.code] || "L'analyse a échoué. Réessayez.";
+            go.disabled = false;
+          }
+        });
+
+        let result = null;
+        const sc = card.authScan;
+        if (sc) {
+          const tone = sc.score === null ? "warn" : sc.score >= 75 ? "ok" : sc.score >= 50 ? "warn" : "bad";
+          const label = sc.score === null ? "Analyse impossible sur cette photo" : sc.score >= 75 ? "Cohérent avec une carte authentique" : sc.score >= 50 ? "À vérifier en main" : "Plusieurs écarts : carte suspecte";
+          const certOk = sc.boitier && /psa/i.test(sc.boitier.organisme) && /^\d{6,10}$/.test(sc.boitier.cert);
+          result = el(
+            "div",
+            { class: "tab" },
+            el("div", { class: "score" }, sc.score === null ? "—" : String(sc.score), el("small", {}, " / 100 · indice d'authenticité")),
+            el("div", { class: `gauge ${tone}`, role: "img", "aria-label": sc.score === null ? "Indice indisponible" : `Indice ${sc.score} sur 100` }, el("i", { style: `width:${sc.score === null ? 0 : sc.score}%` })),
+            el("div", { class: `auth-banner ${tone}` }, el("strong", {}, label), sc.synthese ? el("p", { class: "small" }, sc.synthese) : null),
+            sc.reasons.length ? el("ul", { class: "auth-list" }, sc.reasons.map((t) => el("li", {}, t))) : null,
+            el(
+              "ul",
+              { class: "cmp-list" },
+              sc.criteres.map((c) => el("li", { class: c.resultat === "conforme" ? "cmp-same" : c.resultat === "ecart" ? "cmp-diff" : "cmp-na" }, el("span", { class: "cmp-mark" }, c.resultat === "conforme" ? "✓" : c.resultat === "ecart" ? (c.grave ? "✗" : "≠") : "?"), el("span", {}, el("strong", {}, c.nom), c.detail ? ` : ${c.detail}` : "")))
+            ),
+            sc.boitier
+              ? el(
+                  "div",
+                  { class: "block" },
+                  el("span", { class: "label" }, "Boîtier lu sur la photo"),
+                  el("p", { class: "small" }, [sc.boitier.organisme, sc.boitier.note && `note ${sc.boitier.note}`, sc.boitier.nom, sc.boitier.cert && `certificat ${sc.boitier.cert}`].filter(Boolean).join(" · ")),
+                  el("p", { class: "small muted" }, `${sc.boitier.concordant ? "L'étiquette semble concorder avec la carte." : "L'étiquette ne concorde pas avec la carte."}${sc.boitier.remarque ? ` ${sc.boitier.remarque}` : ""} Le numéro lu par Claude peut être faux : vérifiez-le sur le site de l'organisme.`),
+                  certOk ? linkRow([[`Ouvrir le certificat PSA ${sc.boitier.cert}`, `https://www.psacard.com/cert/${sc.boitier.cert}`]]) : null
+                )
+              : null,
+            sc.qualite.note ? el("p", { class: "small" }, el("strong", {}, "Qualité visible comparable à PSA : "), `${sc.qualite.note}${sc.qualite.raison ? ` · ${sc.qualite.raison}` : ""}`) : null,
+            el("p", { class: "small muted" }, "Cet indice n'est ni une probabilité ni un avis d'expert : il mesure la part des éléments visibles qui concordent avec ce que Claude connaît des cartes authentiques, dont celles des boîtiers PSA 9 et 10. Claude ne consulte aucune base de photos PSA. Une contrefaçon de bonne qualité peut obtenir un indice élevé, d'où le plafond à 90. Vérifiez toujours en main, et faites authentifier une carte chère.")
+          );
+        }
+        scanBlock = el(
+          "div",
+          { class: "calib" },
+          el("span", { class: "label" }, "Vérification automatique sur la photo"),
+          el("p", { class: "small muted" }, "Claude lit la carte sur la photo (cadre, polices, symboles, numéro, copyright, impression, holo, centrage, étiquette d'un boîtier éventuel), la compare à ce qu'il connaît des cartes authentiques et donne un indice sur 100."),
+          hasPhoto ? el("p", { class: "small muted" }, "Photo utilisée : celle que vous venez d'analyser.") : el("label", { for: `${uid}-authphoto` }, "Photo de la carte"),
+          photo,
+          canScan ? null : el("p", { class: "small muted" }, "L'envoi de photos n'est pas disponible dans cette vue."),
+          go,
+          msg,
+          result
+        );
+      }
+
       return el(
         "div",
         { class: "tab", id: `${uid}-auth`, role: "tabpanel", hidden: tab !== "auth" },
         el("div", { class: "auth-banner neutral" }, el("strong", {}, "À vérifier vous-même"), el("p", { class: "small" }, "Aucun contrôle ne prouve à lui seul qu'une carte est authentique. Comparez-la avec l'image officielle et avec une carte dont vous êtes sûr. Pour une carte chère, faites-la authentifier.")),
+        scanBlock,
         example ? null : el("span", { class: "label" }, "Image officielle à comparer"),
         example ? null : linkRow(officialImageLinks(card)),
         el("div", { class: "calib" }, el("span", { class: "label" }, "Contrôles en main"), counter, list),
@@ -1192,6 +1335,7 @@ ${FORMAT}`;
         setStatus("");
         return;
       }
+      if (mode === "photo" && images) cards.forEach((c) => { c.sourceImages = images; });
       currentCards = cards;
       renderTotal(cards);
       renderIndex(cards);
