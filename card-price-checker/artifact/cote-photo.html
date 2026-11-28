@@ -323,11 +323,10 @@
   const PER_CARD = `Rareté : donne la rareté imprimée (symbole ou mention), un niveau de 1 (courante) à 5 (exceptionnelle) qui tient compte de la version et du tirage, et une explication de deux phrases maximum : comment reconnaître cette rareté sur la carte, à quelle fréquence on la trouve, et ce qui distinguerait une version plus rare de la même carte.
 Tirage : donne la quantité de cartes émises. "exact" seulement si le chiffre est imprimé sur la carte (carte numérotée de type 12/99 comme numéro de série) ou annoncé officiellement. "estime" si tu connais un ordre de grandeur crédible (tirage limité d'une édition, promo à tirage connu) et dans ce cas écris-le avec "environ". Sinon "inconnu" avec une valeur vide : les éditeurs publient rarement leurs tirages. N'invente jamais un chiffre. Attention : le numéro de collection (ex. 4/102) n'est PAS le tirage, c'est la place de la carte dans la série.
 Tendance : estime le prix moyen d'un exemplaire neuf non gradé de cette carte il y a 36, 24, 12, 6 et 3 mois, puis aujourd'hui (mois_0), d'après ce que tu sais des prix passés. Mets null pour un repère si la carte n'existait pas encore ou si tu n'as aucune idée du prix à cette date : ce sont des ordres de grandeur, ne simule jamais une précision. Ajoute une phrase sur la cause principale des variations (réédition, sortie d'une série, effet de mode, retrait de la vente...).
-Authenticité : tu ne peux jamais certifier une carte depuis une photo. Pour une carte vue sur photo, signale seulement des indices visibles (police, couleurs, centrage, flou ou trame d'impression, reflets, incohérence de numéro ou d'extension, aspect du holo ou du foil) et choisis un niveau : rien_de_suspect (rien d'anormal visible, ce qui ne prouve pas l'authenticité), a_verifier, suspect, ou indeterminable si la photo est insuffisante. Donne 2 à 4 points_a_verifier propres à CETTE carte (type de holo attendu, texture, mentions de bas de carte...). Pour une liste de noms sans photo, mets authenticite à null.
 Cote : estime une fourchette de prix de marché actuelle en euros, non gradée, pour CHACUN des quatre états (neuve = near mint, excellente, jouee, abimee), d'après tes connaissances des prix Cardmarket, TCGplayer et eBay. Les prix doivent décroître avec l'état. Donne aussi la fourchette pour un exemplaire gradé PSA 8, PSA 9 et PSA 10 ; les prix doivent croître avec la note. Si cette carte n'est presque jamais gradée ou si tu n'as aucun repère de prix, mets null pour la note concernée plutôt que d'inventer.`;
 
   const FORMAT = `Réponds uniquement avec un objet JSON, sans autre texte, de cette forme :
-{"cartes": [{"position": "", "nom": "nom imprimé", "nom_anglais": "nom anglais officiel", "jeu": "pokemon|magic|yugioh|lorcana|onepiece|dragonball|digimon|fleshandblood|starwars|sport|autre", "extension": "", "numero": "", "langue": "", "version": "holo, reverse, foil, 1ère édition, full art... ou chaîne vide", "rarete": "rareté imprimée", "rarete_niveau": 3, "rarete_explication": "", "tirage": {"valeur": "ex. 25 exemplaires, environ 100 000, ou chaîne vide", "fiabilite": "exact|estime|inconnu", "explication": "une phrase : d'où vient ce chiffre, ou pourquoi il est inconnu"}, "tendance": {"mois_36": [min, max], "mois_24": [min, max], "mois_12": [min, max], "mois_6": [min, max], "mois_3": [min, max], "mois_0": [min, max], "explication": "une phrase sur la cause des variations"}, "authenticite": {"niveau": "rien_de_suspect|a_verifier|suspect|indeterminable", "indices": ["indice visible sur la photo"], "points_a_verifier": ["contrôle précis à faire en main pour cette carte"]}, "etat_estime": "neuve|excellente|jouee|abimee|indetermine", "etat_remarques": "", "prix_eur": {"neuve": [min, max], "excellente": [min, max], "jouee": [min, max], "abimee": [min, max]}, "prix_psa_eur": {"8": [min, max], "9": [min, max], "10": [min, max]}, "confiance": "haute|moyenne|faible", "remarques": ""}], "remarques_generales": ""}
+{"cartes": [{"position": "", "nom": "nom imprimé", "nom_anglais": "nom anglais officiel", "jeu": "pokemon|magic|yugioh|lorcana|onepiece|dragonball|digimon|fleshandblood|starwars|sport|autre", "extension": "", "numero": "", "langue": "", "version": "holo, reverse, foil, 1ère édition, full art... ou chaîne vide", "rarete": "rareté imprimée", "rarete_niveau": 3, "rarete_explication": "", "tirage": {"valeur": "ex. 25 exemplaires, environ 100 000, ou chaîne vide", "fiabilite": "exact|estime|inconnu", "explication": "une phrase : d'où vient ce chiffre, ou pourquoi il est inconnu"}, "tendance": {"mois_36": [min, max], "mois_24": [min, max], "mois_12": [min, max], "mois_6": [min, max], "mois_3": [min, max], "mois_0": [min, max], "explication": "une phrase sur la cause des variations"}, "etat_estime": "neuve|excellente|jouee|abimee|indetermine", "etat_remarques": "", "prix_eur": {"neuve": [min, max], "excellente": [min, max], "jouee": [min, max], "abimee": [min, max]}, "prix_psa_eur": {"8": [min, max], "9": [min, max], "10": [min, max]}, "confiance": "haute|moyenne|faible", "remarques": ""}], "remarques_generales": ""}
 Tous les textes sont en français.`;
 
   const PHOTO_PROMPT = `${EXPERT}
@@ -412,14 +411,6 @@ ${FORMAT}`;
         const t = raw.tendance && typeof raw.tendance === "object" ? raw.tendance : {};
         const pts = [36, 24, 12, 6, 3, 0].map((m) => { const p = pair(t[`mois_${m}`]); return p ? { m, v: (p[0] + p[1]) / 2 } : null; }).filter(Boolean);
         return { pts: pts.length >= 3 ? pts : [], explication: str(t.explication) };
-      })(),
-      authenticite: (() => {
-        const t = raw.authenticite;
-        if (!t || typeof t !== "object") return null;
-        const niveau = ["rien_de_suspect", "a_verifier", "suspect", "indeterminable"].includes(str(t.niveau)) ? str(t.niveau) : null;
-        if (!niveau) return null;
-        const list = (v) => (Array.isArray(v) ? v : []).map(str).filter(Boolean).slice(0, 5);
-        return { niveau, indices: list(t.indices), points: list(t.points_a_verifier) };
       })(),
       etat: GRADE_NAMES[str(raw.etat_estime)] ? str(raw.etat_estime) : null,
       etatRemarques: str(raw.etat_remarques),
@@ -871,25 +862,6 @@ ${FORMAT}`;
     return links;
   }
 
-  const comparePrompt = (card) => `${EXPERT}
-
-Image 1 : la carte à vérifier (photo d'un exemplaire en main). Image 2 : une image officielle de référence de la même carte (capture d'une base de données). Carte attendue : ${[card.nom_anglais || card.nom, card.extension, card.numero].filter(Boolean).join(" · ")}.
-
-Compare les deux images élément par élément : cadre et bordures, couleurs et saturation, police et accents du nom et du texte, symbole d'extension et numéro, ligne de copyright et année, symboles (énergie, mana...), illustration (cadrage, netteté, trame), effet holo ou foil visible, centrage. Pour chaque élément, "constat" vaut "identique", "different" ou "non_visible" (photo trop floue, reflet, angle).
-Une photo ne permet jamais de certifier l'authenticité. Conclus par "niveau" : "concordant" (rien d'anormal, ce qui ne prouve rien), "differences" (écarts à examiner), "incoherent" (écarts nets avec la référence) ou "indeterminable". Les reflets, l'angle, l'éclairage et une image de référence qui correspond à une autre impression (réimpression, autre langue, autre extension) expliquent des écarts sans contrefaçon : mets "impression_differente" à true si c'est plausible.
-Réponds uniquement avec un objet JSON : {"niveau": "concordant|differences|incoherent|indeterminable", "elements": [{"nom": "", "constat": "identique|different|non_visible", "detail": "une phrase"}], "synthese": "deux phrases en français", "impression_differente": false}`;
-
-  function normalizeCompare(raw) {
-    const r = raw && typeof raw === "object" ? raw : {};
-    const niveau = ["concordant", "differences", "incoherent", "indeterminable"].includes(str(r.niveau)) ? str(r.niveau) : "indeterminable";
-    const elements = (Array.isArray(r.elements) ? r.elements : [])
-      .filter((e) => e && typeof e === "object")
-      .map((e) => ({ nom: str(e.nom), constat: ["identique", "different", "non_visible"].includes(str(e.constat)) ? str(e.constat) : "non_visible", detail: str(e.detail) }))
-      .filter((e) => e.nom)
-      .slice(0, 12);
-    return { niveau, elements, synthese: str(r.synthese), autreImpression: Boolean(r.impression_differente) };
-  }
-
   let cardSeq = 0;
   let currentCards = [];
 
@@ -1066,17 +1038,6 @@ Réponds uniquement avec un objet JSON : {"niveau": "concordant|differences|inco
     });
 
     function authPanel() {
-      const a = card.authenticite;
-      const LEVELS = {
-        rien_de_suspect: ["ok", "Rien de suspect visible sur la photo", "Une photo ne prouve pas l'authenticité : contrôlez la carte en main avec la liste ci-dessous."],
-        a_verifier: ["warn", "À vérifier", "Certains points méritent un contrôle en main."],
-        suspect: ["bad", "Indices de contrefaçon sur la photo", "Ne payez pas avant d'avoir fait vérifier la carte."],
-        indeterminable: ["warn", "Photo insuffisante pour juger", "Reprenez la photo : carte entière, bien éclairée, sans reflet."],
-      };
-      const lv = a ? LEVELS[a.niveau] : null;
-      const bullets = (items) => el("ul", { class: "auth-list" }, items.map((t) => el("li", {}, t)));
-
-      // liste de contrôles à cocher
       const items = [...(AUTH_BY_GAME[card.jeu] || AUTH_GENERIC), ...AUTH_COMMON];
       const counter = el("span", { class: "muted small" }, `0 / ${items.length} contrôlés`);
       const list = el("div", { class: "checks" });
@@ -1088,82 +1049,13 @@ Réponds uniquement avec un objet JSON : {"niveau": "concordant|differences|inco
         });
         list.append(el("div", { class: "check" }, input, el("label", { for: id }, el("strong", {}, title), el("span", { class: "small muted" }, detail))));
       });
-
-      // comparaison avec une image officielle
-      let compareBlock = null;
-      if (!example) {
-        const canCompare = Boolean(sample && canImages && maxImages >= 2);
-        const mine = card.photoFile ? null : el("input", { type: "file", accept: "image/*", id: `${uid}-mine` });
-        const ref = el("input", { type: "file", accept: "image/*", id: `${uid}-ref` });
-        const msg = el("p", { class: "small", role: "status", hidden: true });
-        const go = el("button", { type: "button", class: "btn-line" }, "Comparer les deux images");
-        go.disabled = !canCompare;
-        go.addEventListener("click", async () => {
-          const mineFile = card.photoFile || (mine && mine.files[0]);
-          const refFile = ref.files[0];
-          msg.hidden = false;
-          if (!mineFile || !refFile) {
-            msg.textContent = "Ajoutez les deux images : votre carte et l'image officielle.";
-            return;
-          }
-          go.disabled = true;
-          msg.textContent = "Comparaison en cours… (jusqu'à une minute)";
-          try {
-            card.compare = normalizeCompare(await sample.json(comparePrompt(card), { images: [mineFile, refFile] }));
-            node.replaceWith(renderCard(card, { ...opts, open: true, tab: "auth" }));
-          } catch (e) {
-            msg.textContent = ERROR_COPY[e && e.code] || "La comparaison a échoué. Réessayez.";
-            go.disabled = false;
-          }
-        });
-        const CMP = {
-          concordant: ["ok", "Concordant avec la référence", "Rien d'anormal sur ces images, ce qui ne prouve pas l'authenticité."],
-          differences: ["warn", "Différences à examiner", "Contrôlez ces points en main."],
-          incoherent: ["bad", "Écarts nets avec la référence", "Ne payez pas avant d'avoir fait vérifier la carte."],
-          indeterminable: ["warn", "Images insuffisantes pour comparer", "Reprenez des photos nettes, de face, sans reflet."],
-        };
-        let result = null;
-        if (card.compare) {
-          const c = CMP[card.compare.niveau];
-          result = el(
-            "div",
-            { class: "tab" },
-            el("div", { class: `auth-banner ${c[0]}` }, el("strong", {}, c[1]), el("p", { class: "small" }, card.compare.synthese || c[2])),
-            card.compare.autreImpression ? el("p", { class: "small muted" }, "L'image de référence correspond peut-être à une autre impression : vérifiez l'extension et la langue.") : null,
-            el(
-              "ul",
-              { class: "cmp-list" },
-              card.compare.elements.map((e) => el("li", { class: e.constat === "identique" ? "cmp-same" : e.constat === "different" ? "cmp-diff" : "cmp-na" }, el("span", { class: "cmp-mark" }, e.constat === "identique" ? "✓" : e.constat === "different" ? "≠" : "?"), el("span", {}, el("strong", {}, e.nom), " : ", e.detail)))
-            )
-          );
-        }
-        compareBlock = el(
-          "div",
-          { class: "calib" },
-          el("span", { class: "label" }, "Comparer avec la carte officielle"),
-          el("p", { class: "small muted" }, "Ouvrez l'image officielle d'une de ces sources, faites une capture d'écran, puis ajoutez-la ici avec la photo de votre carte."),
-          linkRow(officialImageLinks(card)),
-          card.photoFile ? el("p", { class: "small muted" }, "La photo de votre carte est déjà fournie (celle que vous venez d'analyser).") : el("label", { for: `${uid}-mine` }, "Photo de votre carte"),
-          mine,
-          el("label", { for: `${uid}-ref` }, "Image officielle (capture d'écran)"),
-          ref,
-          canCompare ? null : el("p", { class: "small muted" }, "La comparaison demande de pouvoir envoyer deux images à la fois, ce qui n'est pas possible dans cette vue."),
-          go,
-          msg,
-          result
-        );
-      }
-
       return el(
         "div",
         { class: "tab", id: `${uid}-auth`, role: "tabpanel", hidden: tab !== "auth" },
-        el("div", { class: `auth-banner ${lv ? lv[0] : "neutral"}` }, el("strong", {}, lv ? lv[1] : "Authenticité non analysée"), el("p", { class: "small" }, lv ? lv[2] : "Aucune photo n'a été analysée pour cette carte. Photographiez-la, ou comparez-la à une carte officielle ci-dessous.")),
-        a && a.indices.length ? el("span", { class: "label" }, "Vu sur la photo") : null,
-        a && a.indices.length ? bullets(a.indices) : null,
-        a && a.points.length ? el("span", { class: "label" }, "À contrôler pour cette carte") : null,
-        a && a.points.length ? bullets(a.points) : null,
-        compareBlock,
-        el("div", { class: "calib" }, el("span", { class: "label" }, "Contrôles en main"), el("p", { class: "small muted" }, "Aucun contrôle seul ne prouve l'authenticité : plus vous en cochez, plus c'est fiable. En cas de doute sur une carte chère, faites-la authentifier."), counter, list),
+        el("div", { class: "auth-banner neutral" }, el("strong", {}, "À vérifier vous-même"), el("p", { class: "small" }, "Aucun contrôle ne prouve à lui seul qu'une carte est authentique. Comparez-la avec l'image officielle et avec une carte dont vous êtes sûr. Pour une carte chère, faites-la authentifier.")),
+        example ? null : el("span", { class: "label" }, "Image officielle à comparer"),
+        example ? null : linkRow(officialImageLinks(card)),
+        el("div", { class: "calib" }, el("span", { class: "label" }, "Contrôles en main"), counter, list),
         el(
           "div",
           { class: "calib" },
@@ -1300,7 +1192,6 @@ Réponds uniquement avec un objet JSON : {"niveau": "concordant|differences|inco
         setStatus("");
         return;
       }
-      if (images && images.length === 1 && cards.length === 1) cards[0].photoFile = images[0];
       currentCards = cards;
       renderTotal(cards);
       renderIndex(cards);
