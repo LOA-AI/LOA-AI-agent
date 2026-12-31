@@ -1,0 +1,13 @@
+{
+  "name": "pronos-live",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pronostics en temps réel sur l'offre Parions Sport",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.js",
+    "demo": "node server.js --demo",
+    "test": "node --test"
+  }
+}
