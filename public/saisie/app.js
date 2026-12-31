@@ -7,7 +7,7 @@ const KEY = 'pronos-cotes-v1';
 const blank = () => ({ sport: 'Football', line: '2,5' });
 const example = { ...blank(), home: 'Port-Azur', away: 'Valmont', o1: '1,85', oN: '3,50', o2: '4,20', ov: '1,80', un: '1,95', by: '1,75', bn: '1,95', sc: 'Avant-centre A 2,40\nAilier A 3,20\nAvant-centre B 3,60' };
 const num = (s) => { const n = Number(String(s ?? '').trim().replace(',', '.')); return n > 1 ? n : NaN; };
-const pct = (p) => (p > 0 && p < 0.01 ? '< 1 %' : p > 0.99 && p < 1 ? '> 99 %' : `${Math.round(p * 100)} %`);
+const pct = (p) => (p > 0 && p < 0.01 ? '< 1\u00a0%' : p > 0.99 && p < 1 ? '> 99\u00a0%' : `${Math.round(p * 100)}\u00a0%`);
 const dec = (n) => (n >= 100 ? Math.round(n) : n.toFixed(2).replace('.', ','));
 const goals = (s) => Math.min(30, Math.max(0, parseInt(s, 10) || 0));
 let state = { list: [example], i: 0 }, removed = null;

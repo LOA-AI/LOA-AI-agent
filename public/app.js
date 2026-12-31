@@ -1,6 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const pct = (p) => (p > 0 && p < 0.01 ? '< 1 %' : p > 0.99 && p < 1 ? '> 99 %' : `${Math.round(p * 100)} %`);
+const pct = (p) => (p > 0 && p < 0.01 ? '< 1\u00a0%' : p > 0.99 && p < 1 ? '> 99\u00a0%' : `${Math.round(p * 100)}\u00a0%`);
 const odd = (o) => o.toFixed(2).replace('.', ',');
 const time = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const matches = new Map();
