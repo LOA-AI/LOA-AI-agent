@@ -1,5 +1,5 @@
 // Données FICTIVES (équipes et joueurs inventés) pour essayer l'interface hors ligne.
-import { scoreGrid } from './model.js';
+import { scoreGrid } from '../public/saisie/model.js';
 
 const TEAMS = [['Port-Azur', 'Valmont'], ['Rivebourg', 'Saint-Orme'], ['Hautecombe', 'Clairval'], ['Montrive', 'Beaulac']];
 const o = (id, label, p, m = 1.07) => ({ id, key: id, label, odds: Math.max(1.01, Math.round(100 / (p * m)) / 100) });

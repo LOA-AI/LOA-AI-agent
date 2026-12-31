@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSource } from '../src/oddsapi.js';
-import { analyse } from '../src/model.js';
+import { analyse } from '../public/saisie/model.js';
 
 // Réponses au format documenté sur docs.odds-api.io (contenu inventé).
 const T = Date.parse('2026-12-31T15:00:00Z');

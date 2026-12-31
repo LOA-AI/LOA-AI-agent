@@ -10,7 +10,11 @@ Node.js 20.12 ou plus récent, aucune dépendance à installer.
 npm run demo    # données fictives, sans clé
 ```
 
-Pour les vrais matchs :
+## Version gratuite : saisir ses cotes
+
+La page `/saisie/` calcule les mêmes pronostics à partir de cotes recopiées à la main (résultat, buts, buteurs). Elle n'a besoin ni de clé ni de données externes, et enregistre les matchs dans le navigateur.
+
+## Version automatique (payante)
 
 1. Prendre un abonnement sur https://odds-api.io/pricing (65 $/mois pour 2 bookmakers au 31/12/2026).
 2. Sélectionner les bookmakers `FDJ` et `Unibet` dans le compte.

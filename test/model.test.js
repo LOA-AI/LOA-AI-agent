@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { devig, scoreGrid, fitGoals, analyse } from '../src/model.js';
+import { devig, scoreGrid, fitGoals, analyse } from '../public/saisie/model.js';
 
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 const near = (a, b, e = 0.01) => assert.ok(Math.abs(a - b) < e, `${a} ≉ ${b}`);

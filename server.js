@@ -2,7 +2,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analyse } from './src/model.js';
+import { analyse } from './public/saisie/model.js';
 
 try { process.loadEnvFile(fileURLToPath(new URL('.env', import.meta.url))); } catch { /* pas de fichier .env */ }
 const demo = process.argv.includes('--demo');
@@ -74,7 +74,7 @@ http.createServer(async (req, res) => {
     const m = matches.get(path.slice(11));
     return m ? json(res, 200, m) : json(res, 404, { error: 'Match introuvable ou terminé' });
   }
-  const file = normalize(join(PUBLIC, path === '/' ? 'index.html' : path));
+  const file = normalize(join(PUBLIC, path.endsWith('/') ? `${path}index.html` : path));
   if (!file.startsWith(PUBLIC)) return json(res, 403, { error: 'Interdit' });
   try {
     const body = await readFile(file);
